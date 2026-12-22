@@ -192,8 +192,8 @@ fun VetroOSRoot(activity: Activity) {
 
     val bgColor = VetroWallpapers.presets.getOrElse(selectedWallpaperIndex) { VetroWallpapers.presets[0] }.second
     val backdropBlur by animateDpAsState(
-        targetValue = if (showControlCenter || spotlightOpen || islandExpanded) 24.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (showControlCenter || spotlightOpen) 22.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "realOpticalBlur"
     )
     val homeScale by animateFloatAsState(
@@ -319,7 +319,8 @@ fun VetroOSRoot(activity: Activity) {
                     brightness = brightness,
                     volume = volume,
                     isPlaying = isPlaying,
-                    trackTitle = "Midnight Glass",
+                    trackTitle = notification?.title ?: "Not Playing",
+                    artist = notification?.text ?: "Tap to control media",
                     onToggleWifi = { wifiEnabled = !wifiEnabled },
                     onToggleBluetooth = { bluetoothEnabled = !bluetoothEnabled },
                     onToggleAirplane = { airplaneEnabled = !airplaneEnabled },
@@ -332,6 +333,7 @@ fun VetroOSRoot(activity: Activity) {
                     onTogglePlay = { isPlaying = !isPlaying },
                     onOpenTimer = { showControlCenter = false; currentRoute = VetroAppRoute.TIMER },
                     onOpenCalculator = { showControlCenter = false; currentRoute = VetroAppRoute.CALCULATOR },
+                    onOpenSettings = { showControlCenter = false; currentRoute = VetroAppRoute.SETTINGS },
                     onDismiss = { showControlCenter = false }
                 )
             }
@@ -353,8 +355,8 @@ fun VetroOSRoot(activity: Activity) {
                     mode = islandMode,
                     expanded = islandExpanded,
                     isPlaying = isPlaying,
-                    trackTitle = "Midnight Glass",
-                    artist = "Vetro Audio",
+                    trackTitle = notification?.title ?: "Not Playing",
+                    artist = notification?.text ?: "Tap to control media",
                     timerSecondsLeft = timerSecondsLeft,
                     batteryPercent = batteryPercent,
                     notification = notification,

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.provider.Settings
+import com.vetro.os.design.GlassComponentStyle
+import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -110,6 +112,14 @@ fun toggleRealTorch(context: Context, enable: Boolean) {
         cm.setTorchMode(id, enable)
     }
 }
+fun dispatchRealMediaKey(context: Context, keyCode: Int) {
+    runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+}
+
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -125,6 +135,7 @@ fun ControlCenterOverlay(
     volume: Float,
     isPlaying: Boolean,
     trackTitle: String,
+    artist: String = "Now Playing",
     onToggleWifi: () -> Unit,
     onToggleBluetooth: () -> Unit,
     onToggleAirplane: () -> Unit,
@@ -137,6 +148,7 @@ fun ControlCenterOverlay(
     onTogglePlay: () -> Unit,
     onOpenTimer: () -> Unit,
     onOpenCalculator: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -166,7 +178,7 @@ fun ControlCenterOverlay(
                 Icons.Rounded.Add,
                 contentDescription = "Add",
                 tint = Color.White,
-                modifier = Modifier.size(28.dp).iosBounceClick { }
+                modifier = Modifier.size(28.dp).iosBounceClick { onDismiss(); onOpenSettings() }
             )
             Icon(
                 Icons.Rounded.PowerSettingsNew,
@@ -209,15 +221,14 @@ fun ControlCenterOverlay(
         ) { showMedia ->
             if (showMedia) {
                 // Full-screen floating Media Player card (matching 1000300674.jpg)
-                Box(
+                GlassSurface(
+                    shape = RoundedCornerShape(38.dp),
+                    style = GlassComponentStyle.REGULAR_LARGE,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(38.dp))
-                        .background(Color(0xEB222224))
-                        .border(0.9.dp, Color(0x38FFFFFF), RoundedCornerShape(38.dp))
                         .clickable(enabled = false) {}
-                        .padding(24.dp)
                 ) {
+                    Box(modifier = Modifier.padding(24.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Box(
                             modifier = Modifier
@@ -233,7 +244,7 @@ fun ControlCenterOverlay(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
                                 Text(if (isPlaying) trackTitle else "Not Playing", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (isPlaying) "Vetro Audio" else "Tap Play", color = Color(0x99FFFFFF), fontSize = 13.sp)
+                                Text(if (isPlaying) artist else "Tap Play", color = Color(0xB3EBEBF5), fontSize = 13.sp, maxLines = 1)
                             }
                             Icon(Icons.Rounded.Cast, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(22.dp))
                         }
@@ -249,14 +260,14 @@ fun ControlCenterOverlay(
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.SkipPrevious, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick {})
+                            Icon(Icons.Rounded.SkipPrevious, null, tint = Color(0xEEFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
                             Icon(
                                 if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 null,
                                 tint = Color.White,
-                                modifier = Modifier.size(52.dp).iosBounceClick { onTogglePlay() }
+                                modifier = Modifier.size(52.dp).iosBounceClick { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); onTogglePlay() }
                             )
-                            Icon(Icons.Rounded.SkipNext, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick {})
+                            Icon(Icons.Rounded.SkipNext, null, tint = Color(0xEEFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) })
                         }
 
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -286,6 +297,7 @@ fun ControlCenterOverlay(
                             }
                         }
                     }
+                    }
                 }
             } else {
                 // Exact iOS 26/27 Control Center Grid (matching 1000300713.jpg)
@@ -300,7 +312,7 @@ fun ControlCenterOverlay(
                                 .weight(1f)
                                 .height(162.dp)
                                 .clip(RoundedCornerShape(32.dp))
-                                .background(Color(0xE0262629))
+                                .background(Color(0xA61A1A1E))
                                 .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
                                 .padding(14.dp)
                         ) {
@@ -355,7 +367,7 @@ fun ControlCenterOverlay(
                                 .weight(1f)
                                 .height(162.dp)
                                 .clip(RoundedCornerShape(32.dp))
-                                .background(Color(0xE0262629))
+                                .background(Color(0xA61A1A1E))
                                 .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
                                 .clickable { expandedMedia = true }
                                 .padding(14.dp)
@@ -538,7 +550,7 @@ private fun VerticalPillSlider(
         modifier = modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(32.dp))
-            .background(Color(0xE0262629))
+            .background(Color(0xA61A1A1E))
             .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
             .pointerInput(Unit) {
                 detectVerticalDragGestures { _, dragAmount ->

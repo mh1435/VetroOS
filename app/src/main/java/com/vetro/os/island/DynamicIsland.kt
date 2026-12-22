@@ -52,6 +52,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vetro.os.design.AppleIos27GlassTokens
+import com.vetro.os.controlcenter.dispatchRealMediaKey
+import androidx.compose.ui.platform.LocalContext
+import android.view.KeyEvent
 import com.vetro.os.design.VetroPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +73,7 @@ object IslandBridge {
 
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 13.0", "Real Apple iOS 27 Sketch JSON tokens, Type & geometry active.", "com.vetro.os", "now")
+            IslandNotification(1L, "VetroOS 14.0", "Blur bug fixed, real media keys & 10+ real Android settings wired.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox
@@ -112,6 +115,7 @@ fun DynamicIsland(
     onDismissNotification: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val shape = RoundedCornerShape(if (expanded) AppleIos27GlassTokens.DynamicIslandCornerRadius else 999.dp)
 
     Box(
@@ -224,9 +228,9 @@ fun DynamicIsland(
                         }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            IconButton(onClick = {}) { Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White) }
-                            IconButton(onClick = onTogglePlay) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
-                            IconButton(onClick = {}) { Icon(Icons.Rounded.SkipNext, null, tint = Color.White) }
+                            IconButton(onClick = { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }) { Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White) }
+                            IconButton(onClick = { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); onTogglePlay() }) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+                            IconButton(onClick = { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) }) { Icon(Icons.Rounded.SkipNext, null, tint = Color.White) }
                         }
                     }
                 }

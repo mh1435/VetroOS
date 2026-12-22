@@ -142,7 +142,7 @@ enum class GlassComponentStyle(
         creaseColor = Color(0xFF333333), ambientShadow = Color(0x05000000)
     ),
     WIDGET_GLASS(
-        fillColor = Color(0xFF1A1A1A), fillAlpha = 0.34f,
+        fillColor = Color(0xFF101014), fillAlpha = 0.56f,
         topGlow = Color(0xFF222222), bottomGlow = Color(0xFF666666),
         sideRim = Color(0xFF666666), outerRim = Color(0xFF1A1A1A),
         creaseColor = Color(0xFF1A1A1A), ambientShadow = Color(0x28000000)

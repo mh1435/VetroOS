@@ -68,6 +68,16 @@ import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.VetroWallpapers
 import com.vetro.os.design.iosBounceClick
 import com.vetro.os.launcher.InstalledIconPack
+import com.vetro.os.island.IslandBridge
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AccessibilityNew
 
 @Composable
 fun SettingsScreen(
@@ -120,7 +130,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("VetroOS 10.0 • 120Hz Glass", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("VetroOS 14.0 • iOS 27 Glass", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
                             Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -178,6 +188,60 @@ fun SettingsScreen(
                     OledToggleRow(Icons.Rounded.AutoAwesome, VetroPalette.IosPurple, "Always Show Dynamic Island", islandAlwaysOn, onToggleIslandAlwaysOn)
                     RowDivider()
                     OledToggleRow(Icons.Rounded.Nightlight, VetroPalette.IosOrange, "StandBy Night Clock", standByEnabled, onToggleStandBy)
+                }
+            }
+
+            // Display, Sound & Personalization (Real Android Settings Intents)
+            OledCard {
+                Column {
+                    OledNavRow(Icons.Rounded.Brightness6, VetroPalette.IosBlue, "Display & Brightness", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.VolumeUp, VetroPalette.IosPink, "Sounds & Haptics", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Image, VetroPalette.IosTeal, "Wallpaper", "") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.AccessibilityNew, VetroPalette.IosBlue, "Accessibility", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.NotificationsActive, VetroPalette.IosOrange, "Test Dynamic Island", "Tap") {
+                        IslandBridge.postNotification("Dynamic Island", "Live animation test • no blur bug!", "com.vetro.os")
+                    }
+                }
+            }
+
+            // System & General (Real Android Settings Intents)
+            OledCard {
+                Column {
+                    OledNavRow(Icons.Rounded.Apps, VetroPalette.IosIndigo, "Apps & Permissions", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Storage, VetroPalette.IosGreen, "Storage", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Schedule, VetroPalette.IosOrange, "Date & Time", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Language, VetroPalette.IosBlue, "Language & Region", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Code, VetroPalette.IosPurple, "Developer Options", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Info, VetroPalette.IosBlue, "About Phone", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
+                    }
                 }
             }
 
