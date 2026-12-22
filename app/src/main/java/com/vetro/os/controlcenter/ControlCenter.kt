@@ -6,41 +6,70 @@ import android.content.Intent
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.provider.Settings
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AirplanemodeActive
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CellTower
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,121 +135,408 @@ fun ControlCenterOverlay(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    var expandedMedia by remember { mutableStateOf(false) }
+    var mediaProgress by remember { mutableFloatStateOf(0.28f) }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xC2070A13)).clickable { onDismiss() }.padding(horizontal = 18.dp, vertical = 54.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().clickable(enabled = false) {}, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Control Center", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Box(modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x3AFFFFFF)).iosBounceClick { onDismiss() }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                GlassSurface(modifier = Modifier.weight(1f).height(164.dp), shape = RoundedCornerShape(30.dp)) {
-                    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            ToggleCircle(Icons.Rounded.AirplanemodeActive, airplaneEnabled, VetroPalette.IosOrange) {
-                                onToggleAirplane()
-                                runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) }
-                            }
-                            ToggleCircle(Icons.Rounded.CellTower, cellularEnabled, VetroPalette.IosGreen) {
-                                onToggleCellular()
-                                runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            ToggleCircle(Icons.Rounded.Wifi, wifiEnabled, VetroPalette.IosBlue) {
-                                onToggleWifi()
-                                runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-                            }
-                            ToggleCircle(Icons.Rounded.Bluetooth, bluetoothEnabled, VetroPalette.IosBlue) {
-                                onToggleBluetooth()
-                                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                            }
-                        }
-                    }
-                }
-
-                GlassSurface(modifier = Modifier.weight(1f).height(164.dp), shape = RoundedCornerShape(30.dp)) {
-                    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("NOW PLAYING", color = VetroPalette.LabelSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        Text(trackTitle, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0x33FFFFFF)).iosBounceClick { onTogglePlay() }, contentAlignment = Alignment.Center) {
-                            Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                        }
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SquareTile(Icons.Rounded.ScreenRotation, rotationLocked, VetroPalette.IosRed, Modifier.weight(1f), onToggleRotation)
-                        SquareTile(Icons.Rounded.Cast, false, VetroPalette.IosBlue, Modifier.weight(1f)) {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)) }
-                        }
-                    }
-                    GlassSurface(modifier = Modifier.fillMaxWidth().height(74.dp).iosBounceClick { onToggleFocus() }, shape = RoundedCornerShape(26.dp), darkBase = !focusEnabled) {
-                        Row(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).background(if (focusEnabled) VetroPalette.IosPurple else Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.DarkMode, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                            }
-                            Text(if (focusEnabled) "Do Not Disturb" else "Focus", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-
-                Row(modifier = Modifier.weight(1f).height(164.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    VerticalGlassSlider(brightness, Icons.Rounded.BrightnessHigh, onBrightnessChange, Modifier.weight(1f))
-                    VerticalGlassSlider(volume, Icons.Rounded.VolumeUp, onVolumeChange, Modifier.weight(1f))
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                SquareTile(Icons.Rounded.FlashlightOn, torchEnabled, VetroPalette.IosBlue, Modifier.weight(1f)) {
-                    onToggleTorch()
-                    toggleRealTorch(context, !torchEnabled)
-                }
-                SquareTile(Icons.Rounded.Timer, false, VetroPalette.IosOrange, Modifier.weight(1f), onOpenTimer)
-                SquareTile(Icons.Rounded.Calculate, false, VetroPalette.IosOrange, Modifier.weight(1f), onOpenCalculator)
-                SquareTile(Icons.Rounded.CameraAlt, false, VetroPalette.IosTeal, Modifier.weight(1f)) {
-                    runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA")) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToggleCircle(icon: ImageVector, active: Boolean, activeColor: Color, onClick: () -> Unit) {
-    Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(if (active) activeColor else Color(0x36FFFFFF)).iosBounceClick { onClick() }, contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
-    }
-}
-
-@Composable
-private fun SquareTile(icon: ImageVector, active: Boolean, activeColor: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    GlassSurface(modifier = modifier.height(74.dp).iosBounceClick { onClick() }, shape = RoundedCornerShape(24.dp), darkBase = !active) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (active) activeColor else Color.White, modifier = Modifier.size(28.dp))
-        }
-    }
-}
-
-@Composable
-private fun VerticalGlassSlider(value: Float, icon: ImageVector, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier) {
-    GlassSurface(
-        modifier = modifier.fillMaxHeight().pointerInput(Unit) {
-            detectVerticalDragGestures { _, dragAmount ->
-                onValueChange((value - dragAmount / size.height.toFloat()).coerceIn(0f, 1f))
-            }
-        },
-        shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xCC060608))
+            .clickable { if (expandedMedia) expandedMedia = false else onDismiss() }
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(value.coerceIn(0.08f, 1f)).background(Color(0xEAFFFFFF)))
-            Icon(icon, null, tint = if (value > 0.25f) Color(0xFF1C1C1E) else Color.White, modifier = Modifier.padding(bottom = 18.dp).size(24.dp))
+        // Top + and Power icons matching reference screenshot
+        Row(
+            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Rounded.Add,
+                contentDescription = "Add",
+                tint = Color.White,
+                modifier = Modifier.size(28.dp).iosBounceClick { }
+            )
+            Icon(
+                Icons.Rounded.PowerSettingsNew,
+                contentDescription = "Close",
+                tint = Color.White,
+                modifier = Modifier.size(26.dp).iosBounceClick { onDismiss() }
+            )
         }
+
+        // Right-edge vertical micro-icon strip matching iOS 26/27 Control Center
+        Column(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                Icons.Rounded.Favorite,
+                null,
+                tint = if (!expandedMedia) Color.White else Color(0x55FFFFFF),
+                modifier = Modifier.size(16.dp).clickable { expandedMedia = false }
+            )
+            Icon(
+                Icons.Rounded.MusicNote,
+                null,
+                tint = if (expandedMedia) Color.White else Color(0x55FFFFFF),
+                modifier = Modifier.size(17.dp).clickable { expandedMedia = true }
+            )
+            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0x44FFFFFF)))
+            Icon(Icons.Rounded.CellTower, null, tint = Color(0x55FFFFFF), modifier = Modifier.size(16.dp))
+        }
+
+        AnimatedContent(
+            targetState = expandedMedia,
+            transitionSpec = {
+                (fadeIn(tween(200)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.70f))) togetherWith
+                    (fadeOut(tween(150)) + scaleOut(targetScale = 0.92f))
+            },
+            label = "ccMediaExpand",
+            modifier = Modifier.align(Alignment.Center).padding(end = 26.dp)
+        ) { showMedia ->
+            if (showMedia) {
+                // Full-screen floating Media Player card (matching 1000300674.jpg)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(38.dp))
+                        .background(Color(0xEB222224))
+                        .border(0.9.dp, Color(0x38FFFFFF), RoundedCornerShape(38.dp))
+                        .clickable(enabled = false) {}
+                        .padding(24.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(250.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color(0xFF3A3A3C)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.MusicNote, null, tint = Color(0x66FFFFFF), modifier = Modifier.size(72.dp))
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text(if (isPlaying) trackTitle else "Not Playing", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (isPlaying) "Vetro Audio" else "Tap Play", color = Color(0x99FFFFFF), fontSize = 13.sp)
+                            }
+                            Icon(Icons.Rounded.Cast, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(22.dp))
+                        }
+
+                        Slider(
+                            value = mediaProgress,
+                            onValueChange = { mediaProgress = it },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color(0x40FFFFFF)
+                            )
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.SkipPrevious, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick {})
+                            Icon(
+                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(52.dp).iosBounceClick { onTogglePlay() }
+                            )
+                            Icon(Icons.Rounded.SkipNext, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick {})
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Rounded.VolumeUp, null, tint = Color(0x88FFFFFF), modifier = Modifier.size(18.dp))
+                            Slider(
+                                value = volume,
+                                onValueChange = onVolumeChange,
+                                modifier = Modifier.weight(1f),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = Color.White,
+                                    inactiveTrackColor = Color(0x40FFFFFF)
+                                )
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0x33FFFFFF))
+                                .iosBounceClick { expandedMedia = false }
+                                .padding(horizontal = 20.dp, vertical = 9.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Cast, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Text("AirPlay • Back", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Exact iOS 26/27 Control Center Grid (matching 1000300713.jpg)
+                Column(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = false) {},
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Row 1: Connectivity Cluster + Now Playing Card
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(162.dp)
+                                .clip(RoundedCornerShape(32.dp))
+                                .background(Color(0xE0262629))
+                                .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
+                                .padding(14.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    CcCircle(Icons.Rounded.AirplanemodeActive, airplaneEnabled, Color.White, VetroPalette.IosOrange) {
+                                        onToggleAirplane()
+                                        runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) }
+                                    }
+                                    CcCircle(Icons.Rounded.WifiTethering, false, Color.White, VetroPalette.IosBlue) {
+                                        runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    CcCircle(Icons.Rounded.Wifi, wifiEnabled, Color.White, Color(0xFF1C1C1E)) {
+                                        onToggleWifi()
+                                        runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                                    }
+                                    // Mini 2x2 sub-grid inside Connectivity card
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            MiniDot(Icons.Rounded.CellTower, cellularEnabled, VetroPalette.IosGreen, Color.White) {
+                                                onToggleCellular()
+                                                runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
+                                            }
+                                            MiniDot(Icons.Rounded.Bluetooth, bluetoothEnabled, Color.White, VetroPalette.IosBlue) {
+                                                onToggleBluetooth()
+                                                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            MiniDot(Icons.Rounded.WifiTethering, false, Color(0x30FFFFFF), Color.White) {}
+                                            MiniDot(Icons.Rounded.Public, false, Color(0x30FFFFFF), Color.White) {}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Now Playing card — tap to expand!
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(162.dp)
+                                .clip(RoundedCornerShape(32.dp))
+                                .background(Color(0xE0262629))
+                                .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
+                                .clickable { expandedMedia = true }
+                                .padding(14.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                    Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x44FFFFFF)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.MusicNote, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(24.dp))
+                                    }
+                                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Cast, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                                Text(
+                                    text = if (isPlaying) trackTitle else "Not Playing",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.SkipPrevious, null, tint = Color(0xAAFFFFFF), modifier = Modifier.size(24.dp))
+                                    Icon(
+                                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(30.dp).iosBounceClick { onTogglePlay() }
+                                    )
+                                    Icon(Icons.Rounded.SkipNext, null, tint = Color(0xAAFFFFFF), modifier = Modifier.size(24.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    // Row 2: Rotation Lock + Mirroring + Focus + Tall Vertical Brightness & Volume Sliders
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                BigCircleToggle(
+                                    icon = Icons.Rounded.ScreenRotation,
+                                    active = rotationLocked,
+                                    activeBg = Color.White,
+                                    activeTint = VetroPalette.IosRed,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = onToggleRotation
+                                )
+                                BigCircleToggle(
+                                    icon = Icons.Rounded.Cast,
+                                    active = false,
+                                    activeBg = Color.White,
+                                    activeTint = VetroPalette.IosBlue,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)) }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (focusEnabled) Color.White else Color(0xE0262629))
+                                    .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
+                                    .iosBounceClick { onToggleFocus() }
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(if (focusEnabled) VetroPalette.IosPurple else Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.DarkMode, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
+                                Text(
+                                    text = if (focusEnabled) "DND" else "Focus",
+                                    color = if (focusEnabled) Color.Black else Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Row(modifier = Modifier.weight(1f).height(160.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            VerticalPillSlider(brightness, Icons.Rounded.BrightnessHigh, VetroPalette.IosOrange, onBrightnessChange, Modifier.weight(1f))
+                            VerticalPillSlider(volume, Icons.Rounded.VolumeUp, VetroPalette.IosBlue, onVolumeChange, Modifier.weight(1f))
+                        }
+                    }
+
+                    // Row 3: Flashlight, QR Scanner, Music Recognition, Screen Record
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        BigCircleToggle(Icons.Rounded.FlashlightOn, torchEnabled, VetroPalette.IosBlue, Color.White, Modifier.weight(1f)) {
+                            onToggleTorch()
+                            toggleRealTorch(context, !torchEnabled)
+                        }
+                        BigCircleToggle(Icons.Rounded.QrCodeScanner, false, Color.White, Color.Black, Modifier.weight(1f)) {
+                            runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA")) }
+                        }
+                        BigCircleToggle(Icons.Rounded.GraphicEq, false, Color.White, Color.Black, Modifier.weight(1f)) {
+                            expandedMedia = true
+                        }
+                        BigCircleToggle(Icons.Rounded.FiberManualRecord, false, VetroPalette.IosRed, Color.White, Modifier.weight(1f)) {
+                            onOpenTimer()
+                        }
+                    }
+
+                    // Row 4: Battery / Low Power, Silent
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        BigCircleToggle(Icons.Rounded.BatteryStd, false, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+                        }
+                        BigCircleToggle(Icons.Rounded.NotificationsOff, focusEnabled, VetroPalette.IosRed, Color.White, Modifier.weight(1f), onToggleFocus)
+                        Spacer(modifier = Modifier.weight(2f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CcCircle(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(if (active) activeBg else Color(0x2EFFFFFF))
+            .iosBounceClick(onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun MiniDot(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(if (active) activeBg else Color(0x2EFFFFFF))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+private fun BigCircleToggle(
+    icon: ImageVector,
+    active: Boolean,
+    activeBg: Color,
+    activeTint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(72.dp)
+            .clip(CircleShape)
+            .background(if (active) activeBg else Color(0xE0262629))
+            .border(0.8.dp, Color(0x28FFFFFF), CircleShape)
+            .iosBounceClick(onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(26.dp))
+    }
+}
+
+@Composable
+private fun VerticalPillSlider(
+    value: Float,
+    icon: ImageVector,
+    activeIconColor: Color,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(32.dp))
+            .background(Color(0xE0262629))
+            .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { _, dragAmount ->
+                    onValueChange((value - dragAmount / size.height.toFloat()).coerceIn(0f, 1f))
+                }
+            },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(value.coerceIn(0.08f, 1f))
+                .background(Color.White)
+        )
+        Icon(
+            icon,
+            null,
+            tint = if (value > 0.22f) activeIconColor else Color.White,
+            modifier = Modifier.padding(bottom = 18.dp).size(24.dp)
+        )
     }
 }

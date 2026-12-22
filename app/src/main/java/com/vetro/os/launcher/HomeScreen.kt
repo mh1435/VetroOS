@@ -17,8 +17,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -65,14 +67,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,9 +124,12 @@ fun HomeScreen(
     onOpenControlCenter: () -> Unit,
     currentTime: String,
     currentDate: String,
+    batteryPercent: Int = 100,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val hostView = LocalView.current
+    val haptic = LocalHapticFeedback.current
     val pagerState = rememberPagerState(pageCount = { 2 })
     var jiggleMode by remember { mutableStateOf(false) }
     var showSpotlight by remember { mutableStateOf(false) }
@@ -175,14 +185,15 @@ fun HomeScreen(
                         jiggleMode = jiggleMode,
                         currentTime = currentTime,
                         currentDate = currentDate,
+                        batteryPercent = batteryPercent,
                         onCoreClick = { app ->
                             if (!jiggleMode) {
                                 if (app.route == VetroAppRoute.CONTROL_CENTER) onOpenControlCenter()
                                 else onOpenRoute(app.route)
                             }
                         },
-                        onDeviceAppClick = { app -> if (!jiggleMode) launchDeviceApp(context, app.packageName) },
-                        onToggleJiggle = { jiggleMode = !jiggleMode }
+                        onDeviceAppClick = { app -> if (!jiggleMode) launchDeviceApp(context, app.packageName, hostView) },
+                        onToggleJiggle = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); jiggleMode = !jiggleMode }
                     )
                 } else {
                     AppLibraryPage(
@@ -190,7 +201,7 @@ fun HomeScreen(
                         deviceApps = deviceApps,
                         useCustomIconPack = useCustomIconPack,
                         onCoreClick = { onOpenRoute(it.route) },
-                        onDeviceAppClick = { launchDeviceApp(context, it.packageName) }
+                        onDeviceAppClick = { launchDeviceApp(context, it.packageName, hostView) }
                     )
                 }
             }
@@ -260,7 +271,7 @@ fun HomeScreen(
                 },
                 onSelectDevice = {
                     showSpotlight = false; spotlightQuery = ""
-                    launchDeviceApp(context, it.packageName)
+                    launchDeviceApp(context, it.packageName, hostView)
                 },
                 onClose = { showSpotlight = false; spotlightQuery = "" }
             )
@@ -276,6 +287,7 @@ private fun HomePrimaryPage(
     jiggleMode: Boolean,
     currentTime: String,
     currentDate: String,
+    batteryPercent: Int,
     onCoreClick: (VetroAppItem) -> Unit,
     onDeviceAppClick: (DeviceAppInfo) -> Unit,
     onToggleJiggle: () -> Unit
@@ -286,7 +298,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 5.0 • Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 8.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(26.dp))
@@ -328,6 +340,7 @@ private fun AppSquircle(
     val angle by transition.animateFloat(-2.2f, 2.2f, infiniteRepeatable(tween(120, easing = LinearEasing), RepeatMode.Reverse), label = "rot")
 
     val iconMod = when (cfg.iconStyle) {
+        IconGlassStyle.DARK -> Modifier.size(58.dp).clip(IosIconSquircle).background(Color(0xFF1B1B1E)).border(0.9.dp, Color(0x38FFFFFF), IosIconSquircle)
         IconGlassStyle.CLEAR -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = false)
         IconGlassStyle.TINTED -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = true)
         IconGlassStyle.CLASSIC -> Modifier.size(58.dp).clip(IosIconSquircle).background(bgColor)
@@ -341,7 +354,7 @@ private fun AppSquircle(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(modifier = iconMod, contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = if (cfg.iconStyle == IconGlassStyle.TINTED) VetroPalette.IosTeal else iconTint, modifier = Modifier.size(29.dp))
+            Icon(icon, label, tint = when (cfg.iconStyle) { IconGlassStyle.DARK -> bgColor; IconGlassStyle.TINTED -> VetroPalette.IosTeal; else -> iconTint }, modifier = Modifier.size(29.dp))
         }
         Spacer(modifier = Modifier.height(5.dp))
         Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -369,6 +382,7 @@ private fun RealAppSquircle(
     val colorFilter = when (cfg.iconStyle) {
         IconGlassStyle.CLEAR -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.2f) })
         IconGlassStyle.TINTED -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+        IconGlassStyle.DARK -> null
         IconGlassStyle.CLASSIC -> null
     }
 
@@ -431,52 +445,85 @@ private fun SpotlightOverlay(
     val coreHits = coreApps.filter { it.name.contains(query, true) || it.category.contains(query, true) }
     val devHits = deviceApps.filter { it.label.contains(query, true) }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xC2000000)).clickable { onClose() }.statusBarsPadding().padding(top = 56.dp, start = 20.dp, end = 20.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().clickable(enabled = false) {}, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text("Spotlight Search", color = VetroPalette.LabelSecondary) },
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.White) },
-                trailingIcon = { Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.clickable { onClose() }) },
-                shape = RoundedCornerShape(22.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0x40FFFFFF), unfocusedContainerColor = Color(0x30FFFFFF),
-                    focusedBorderColor = Color(0x70FFFFFF), unfocusedBorderColor = Color(0x40FFFFFF),
-                    focusedTextColor = Color.White, unfocusedTextColor = Color.White
-                ),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            GlassSurface(shape = RoundedCornerShape(26.dp), darkBase = true) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    coreHits.take(4).forEach { app ->
-                        Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onSelectCore(app) }.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(34.dp).clip(IosIconSquircle).background(app.bgColor), contentAlignment = Alignment.Center) {
-                                Icon(app.icon, null, tint = Color.White, modifier = Modifier.size(19.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xD80A0A0D))
+            .clickable { onClose() }
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().clickable(enabled = false) {},
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            if (query.isNotBlank() || coreHits.isNotEmpty() || devHits.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Applications", color = Color(0x99EBEBF5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            coreHits.take(3).forEach { app ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectCore(app) }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(modifier = Modifier.size(34.dp).clip(IosIconSquircle).background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
+                                        Icon(app.icon, null, tint = app.bgColor, modifier = Modifier.size(19.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(app.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(app.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                    devHits.take(5).forEach { app ->
-                        val spec = if (!useCustomIconPack) VetroIconPack.resolve(app.label, app.packageName) else null
-                        Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onSelectDevice(app) }.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = if (spec != null) Modifier.size(34.dp).clip(IosIconSquircle).background(spec.backgroundColor)
-                                else Modifier.size(34.dp).clip(IosIconSquircle),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (spec != null) Icon(spec.icon, null, tint = spec.tint, modifier = Modifier.size(19.dp))
-                                else if (app.icon != null) Image(app.icon, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            devHits.take(5).forEach { app ->
+                                val spec = if (!useCustomIconPack) VetroIconPack.resolve(app.label, app.packageName) else null
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectDevice(app) }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(34.dp).clip(IosIconSquircle).background(Color(0xFF1C1C1E)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (spec != null) Icon(spec.icon, null, tint = spec.backgroundColor, modifier = Modifier.size(19.dp))
+                                        else if (app.icon != null) Image(app.icon, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
             }
+
+            // Bottom-docked Search Bar matching 1000300686 / 1000300689 / 1000300692
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("Search", color = Color(0x99EBEBF5)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Color.White) },
+                trailingIcon = {
+                    Icon(Icons.Rounded.Close, null, tint = Color.White, modifier = Modifier.clickable {
+                        if (query.isNotEmpty()) onQueryChange("") else onClose()
+                    })
+                },
+                shape = RoundedCornerShape(999.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color(0xFF1C1C1E),
+                    unfocusedContainerColor = Color(0xFF1C1C1E),
+                    focusedBorderColor = Color(0x55FFFFFF),
+                    unfocusedBorderColor = Color(0x2EFFFFFF),
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
+                ),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            )
         }
     }
 }

@@ -122,19 +122,22 @@ fun loadDeviceApps(context: Context, iconPackPackage: String? = null): List<Devi
     }
 }
 
-fun launchDeviceApp(context: Context, packageName: String) {
+fun launchDeviceApp(context: Context, packageName: String, sourceView: android.view.View? = null) {
     runCatching {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val dm = context.resources.displayMetrics
-        val opts = ActivityOptionsCompat.makeScaleUpAnimation(
-            android.view.View(context),
-            dm.widthPixels / 2,
-            dm.heightPixels / 2,
-            dm.widthPixels / 6,
-            dm.widthPixels / 6
-        )
-        context.startActivity(launchIntent, opts.toBundle())
+        if (sourceView != null) {
+            val opts = ActivityOptionsCompat.makeScaleUpAnimation(
+                sourceView,
+                sourceView.width / 2,
+                sourceView.height / 2,
+                sourceView.width / 5,
+                sourceView.height / 5
+            )
+            context.startActivity(launchIntent, opts.toBundle())
+        } else {
+            context.startActivity(launchIntent)
+        }
     }.onFailure {
         runCatching {
             val fallback = context.packageManager.getLaunchIntentForPackage(packageName)

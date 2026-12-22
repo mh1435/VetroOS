@@ -1,24 +1,29 @@
 package com.vetro.os.workspace
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,10 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,47 +53,110 @@ import com.vetro.os.design.IosIconSquircle
 import com.vetro.os.design.VetroIconPack
 import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
-import com.vetro.os.design.liquidGlass
 import com.vetro.os.island.IslandNotification
 import com.vetro.os.launcher.DeviceAppInfo
 import com.vetro.os.launcher.launchDeviceApp
+import kotlin.math.abs
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 96.dp, start = 18.dp, end = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Multitask", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("iOS 28 floating window deck • tap any card to jump", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
+    val hostView = LocalView.current
+    val cards = deviceApps.take(15)
 
-        if (deviceApps.isEmpty()) {
-            GlassSurface(shape = RoundedCornerShape(28.dp), darkBase = true) {
-                Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                    Text("No external apps detected yet.", color = VetroPalette.LabelSecondary, fontSize = 14.sp)
-                }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 52.dp, bottom = 92.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text("App Switcher", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Swipe between apps • tap any card to jump in", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
+        }
+
+        if (cards.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                Text("No external apps detected yet.", color = VetroPalette.LabelSecondary, fontSize = 14.sp)
             }
         } else {
-            LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.weight(1f)) {
-                items(deviceApps.take(12)) { app ->
-                    val spec = VetroIconPack.resolve(app.label, app.packageName)
-                    GlassSurface(shape = RoundedCornerShape(28.dp), darkBase = true, modifier = Modifier.height(176.dp).iosBounceClick { launchDeviceApp(context, app.packageName) }) {
-                        Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = if (spec != null) Modifier.size(36.dp).clip(IosIconSquircle).background(spec.backgroundColor)
-                                    else Modifier.size(36.dp).liquidGlass(IosIconSquircle),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (spec != null) Icon(spec.icon, null, tint = spec.tint, modifier = Modifier.size(20.dp))
-                                    else if (app.icon != null) Image(app.icon, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                }
-                                Icon(Icons.Rounded.OpenInNew, null, tint = VetroPalette.LabelSecondary, modifier = Modifier.size(16.dp))
+            val pagerState = rememberPagerState(pageCount = { cards.size })
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(horizontal = 42.dp),
+                pageSpacing = 14.dp,
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            ) { page ->
+                val app = cards[page]
+                val spec = VetroIconPack.resolve(app.label, app.packageName)
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                val cardScale = 1f - abs(pageOffset) * 0.12f
+                val cardAlpha = 1f - abs(pageOffset) * 0.35f
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = cardScale
+                            scaleY = cardScale
+                            alpha = cardAlpha
+                        },
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Header chip matching iOS App Switcher
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                modifier = Modifier.size(32.dp).clip(IosIconSquircle).background(Color(0xFF1C1C1E)).border(0.8.dp, Color(0x38FFFFFF), IosIconSquircle),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (spec != null) Icon(spec.icon, null, tint = spec.backgroundColor, modifier = Modifier.size(18.dp))
+                                else if (app.icon != null) Image(app.icon, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(18.dp))
                             }
-                            Column {
-                                Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Window ready", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                            Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Rounded.OpenInNew, null, tint = VetroPalette.LabelSecondary, modifier = Modifier.size(17.dp))
+                    }
+
+                    // Full-height floating card preview
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(36.dp))
+                            .background(Color(0xFF1C1C1E))
+                            .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(36.dp))
+                            .iosBounceClick { launchDeviceApp(context, app.packageName, hostView) }
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Box(
+                                modifier = Modifier.size(84.dp).clip(IosIconSquircle).background(Color(0xFF2C2C2E)).border(1.dp, Color(0x30FFFFFF), IosIconSquircle),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (spec != null) Icon(spec.icon, null, tint = spec.backgroundColor, modifier = Modifier.size(46.dp))
+                                else if (app.icon != null) Image(app.icon, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(42.dp))
                             }
-                            Box(modifier = Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp)).background(Brush.horizontalGradient(listOf(Color(0x33FFFFFF), Color(0x160A84FF)))))
+                            Text(app.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0x28FFFFFF))
+                                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                            ) {
+                                Text("Tap to open", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            }
                         }
                     }
                 }
@@ -98,7 +167,14 @@ fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
 
 @Composable
 fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> Unit, onClearAll: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 96.dp, start = 18.dp, end = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 52.dp, bottom = 92.dp, start = 18.dp, end = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             if (items.isNotEmpty()) {
@@ -111,35 +187,45 @@ fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> 
             }
         }
 
-        GlassSurface(shape = RoundedCornerShape(26.dp)) {
+        GlassSurface(shape = RoundedCornerShape(24.dp)) {
             Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(VetroPalette.IosPurple, VetroPalette.IosBlue))), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(VetroPalette.IosBlue), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Column {
                     Text("Priority Summary", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (items.isEmpty()) "You're all caught up." else "${items.size} active alerts grouped in Liquid Glass.", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
+                    Text(
+                        if (items.isEmpty()) "You're all caught up." else "${items.size} active alert(s) synced with Dynamic Island.",
+                        color = VetroPalette.LabelSecondary,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            items(items, key = { it.id }) { note ->
-                GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(38.dp).clip(IosIconSquircle).background(Color(0x330A84FF)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Notifications, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(note.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(note.timeLabel, color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(items, key = { it.id }) { item ->
+                GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(modifier = Modifier.size(34.dp).clip(IosIconSquircle).background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Notifications, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(18.dp))
                             }
-                            Text(note.text, color = VetroPalette.LabelSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Column {
+                                Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.text, color = VetroPalette.LabelSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(Icons.Rounded.Close, null, tint = VetroPalette.LabelSecondary, modifier = Modifier.size(18.dp).clickable { onRemove(note.id) })
+                        Icon(
+                            Icons.Rounded.Close,
+                            null,
+                            tint = Color(0x88FFFFFF),
+                            modifier = Modifier.size(20.dp).clickable { onRemove(item.id) }
+                        )
                     }
                 }
             }

@@ -23,8 +23,20 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Restore permanent signing key
+        env:
+          KEY_B64: ${{ secrets.VETRO_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$KEY_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Restored permanent VetroOS keystore"
+          else
+            echo "No VETRO_KEYSTORE_B64 secret found; using ephemeral debug key"
+          fi
+
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug -PvetroVersionCode=${{ github.run_number }} --stacktrace
 
       - name: Upload VetroOS APK
         uses: actions/upload-artifact@v4

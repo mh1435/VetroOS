@@ -20,6 +20,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -78,7 +80,17 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+        // Request highest supported display refresh rate (90Hz / 120Hz)
+        runCatching {
+            val disp = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+            val maxMode = disp?.supportedModes?.maxByOrNull { it.refreshRate }
+            if (maxMode != null) {
+                val attrs = window.attributes
+                attrs.preferredDisplayModeId = maxMode.modeId
+                window.attributes = attrs
+            }
+        }
         enableEdgeToEdge()
         setContent {
             VetroOSRoot(this)
@@ -193,8 +205,13 @@ fun VetroOSRoot(activity: Activity) {
                 AnimatedContent(
                     targetState = currentRoute,
                     transitionSpec = {
-                        (fadeIn(tween(220)) + scaleIn(initialScale = 0.93f, animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))) togetherWith
-                            (fadeOut(tween(150)) + scaleOut(targetScale = 1.04f, animationSpec = tween(150)))
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        (fadeIn(tween(220)) +
+                            slideInHorizontally(animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)) { w -> if (forward) w / 6 else -w / 6 } +
+                            scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow))) togetherWith
+                            (fadeOut(tween(150)) +
+                                slideOutHorizontally(animationSpec = tween(180)) { w -> if (forward) -w / 8 else w / 8 } +
+                                scaleOut(targetScale = 1.03f, animationSpec = tween(150)))
                     },
                     label = "routeTransition"
                 ) { route ->
@@ -205,7 +222,8 @@ fun VetroOSRoot(activity: Activity) {
                             onOpenRoute = { currentRoute = it },
                             onOpenControlCenter = { showControlCenter = true },
                             currentTime = currentTime,
-                            currentDate = currentDate
+                            currentDate = currentDate,
+                            batteryPercent = batteryPercent
                         )
                         VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps)
                         VetroAppRoute.NOTIFICATIONS -> NotificationsWorkspace(
@@ -241,6 +259,8 @@ fun VetroOSRoot(activity: Activity) {
                             currentDate = currentDate,
                             batteryPercent = batteryPercent,
                             standByEnabled = standByEnabled,
+                            latestNotificationTitle = notification?.title,
+                            latestNotificationText = notification?.text,
                             onUnlock = { currentRoute = VetroAppRoute.HOME }
                         )
                         VetroAppRoute.CONTROL_CENTER -> {
@@ -305,7 +325,7 @@ fun VetroOSRoot(activity: Activity) {
             }
 
             // ONLY the Dynamic Island — zero duplicate clock, zero duplicate battery, zero duplicate signal/Wi-Fi!
-            if (islandAlwaysOn || islandMode != IslandMode.IDLE) {
+            if (islandAlwaysOn || currentRoute == VetroAppRoute.LOCK_SCREEN || islandMode != IslandMode.IDLE) {
                 DynamicIsland(
                     mode = islandMode,
                     expanded = islandExpanded,

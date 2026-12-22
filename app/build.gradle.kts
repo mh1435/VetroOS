@@ -12,8 +12,8 @@ android {
         applicationId = "com.vetro.os"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "4.0.0-LiquidGlass"
+        versionCode = (project.findProperty("vetroVersionCode") as String?)?.toIntOrNull() ?: 8
+        versionName = "8.1.0-LiquidGlass"
 
         vectorDrawables {
             useSupportLibrary = true

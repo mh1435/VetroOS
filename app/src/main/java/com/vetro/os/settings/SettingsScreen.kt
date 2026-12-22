@@ -23,8 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.CellTower
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
@@ -32,7 +36,10 @@ import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -41,6 +48,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,7 +61,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.IconGlassStyle
 import com.vetro.os.design.IosIconSquircle
 import com.vetro.os.design.LiquidGlassConfig
@@ -74,168 +84,276 @@ fun SettingsScreen(
     onToggleIslandAlwaysOn: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    var airplaneOn by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(top = 52.dp, bottom = 104.dp, start = 18.dp, end = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("Settings", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 42.dp, bottom = 148.dp, start = 16.dp, end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("Settings", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
 
-        GlassSurface(shape = RoundedCornerShape(26.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(54.dp).clip(CircleShape).background(VetroPalette.IosBlue), contentAlignment = Alignment.Center) {
-                    Text("V", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            // Account card matching reference 1000300702.jpg
+            OledCard {
+                Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF0A2A4A)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(28.dp))
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Vetro ID", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text("iCloud, Liquid Glass & More", color = Color(0x99EBEBF5), fontSize = 13.sp)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = Color(0x66FFFFFF))
                 }
-                Spacer(modifier = Modifier.width(14.dp))
+            }
+
+            // Software Update badge card
+            OledCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("VetroOS 8.0 • 120Hz Glass", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
+                            Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, null, tint = Color(0x66FFFFFF))
+                    }
+                }
+            }
+
+            // Connectivity inset group matching reference 1000300702.jpg
+            OledCard {
                 Column {
-                    Text("Vetro ID", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text("VetroOS 5.0 • Live Wallpaper & Icon Packs", color = VetroPalette.LabelSecondary, fontSize = 13.sp)
+                    OledToggleRow(Icons.Rounded.AirplanemodeActive, VetroPalette.IosOrange, "Airplane Mode", airplaneOn) {
+                        airplaneOn = it
+                        runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Wifi, VetroPalette.IosBlue, "Wi-Fi", "Connected") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Bluetooth, VetroPalette.IosBlue, "Bluetooth", "On") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.CellTower, VetroPalette.IosGreen, "Cellular", "Active") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.WifiTethering, VetroPalette.IosGreen, "Personal Hotspot", "Off") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.BatteryStd, VetroPalette.IosGreen, "Battery", "") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.Public, VetroPalette.IosBlue, "VPN", "Not Connected") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                    }
                 }
             }
-        }
 
-        Text("ICON PACK (appfilter.xml)", color = VetroPalette.LabelSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-        GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconPackOptionRow(
-                    title = "Real Full-Bleed App Icons",
-                    subtitle = "Uses your installed icons in iOS squircles",
-                    selected = selectedIconPackPkg == null,
-                    onClick = { onSelectIconPack(null) }
-                )
-                IconPackOptionRow(
-                    title = "Built-in Flat iOS Colors",
-                    subtitle = "Solid non-gradient system colors",
-                    selected = selectedIconPackPkg == "__VETRO_FLAT__",
-                    onClick = { onSelectIconPack("__VETRO_FLAT__") }
-                )
-                installedIconPacks.forEach { pack ->
-                    IconPackOptionRow(
-                        title = pack.label,
-                        subtitle = pack.packageName,
-                        selected = selectedIconPackPkg == pack.packageName,
-                        onClick = { onSelectIconPack(pack.packageName) }
-                    )
-                }
-                if (installedIconPacks.isEmpty()) {
-                    Text(
-                        "Tip: Install any Android icon pack (Lawnicons, Arcticons, or an iOS icon pack APK) and it appears here automatically.",
-                        color = VetroPalette.LabelSecondary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
+            // Launcher Setup group
+            OledCard {
+                Column {
+                    OledNavRow(Icons.Rounded.Home, VetroPalette.IosBlue, "Default Home App", "VetroOS") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledNavRow(Icons.Rounded.NotificationsActive, VetroPalette.IosRed, "Dynamic Island Access", "Enable") {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    }
+                    RowDivider()
+                    OledToggleRow(Icons.Rounded.AutoAwesome, VetroPalette.IosPurple, "Always Show Dynamic Island", islandAlwaysOn, onToggleIslandAlwaysOn)
+                    RowDivider()
+                    OledToggleRow(Icons.Rounded.Nightlight, VetroPalette.IosOrange, "StandBy Night Clock", standByEnabled, onToggleStandBy)
                 }
             }
-        }
 
-        Text("LIQUID GLASS", color = VetroPalette.LabelSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-        GlassSurface(shape = RoundedCornerShape(26.dp), darkBase = true) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Ultraclear", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
-                    Text("Tint", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Frosted", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
+            // Icon Pack Loader
+            OledCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ICON PACK (appfilter.xml)", color = Color(0x99EBEBF5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                    IconPackRow("Real Full-Bleed App Icons", "Installed icons in dark squircles", selectedIconPackPkg == null) { onSelectIconPack(null) }
+                    IconPackRow("Built-in Flat iOS Colors", "Solid colors (no gradients)", selectedIconPackPkg == "__VETRO_FLAT__") { onSelectIconPack("__VETRO_FLAT__") }
+                    installedIconPacks.forEach { pack ->
+                        IconPackRow(pack.label, pack.packageName, selectedIconPackPkg == pack.packageName) { onSelectIconPack(pack.packageName) }
+                    }
+                    if (installedIconPacks.isEmpty()) {
+                        Text(
+                            "Install any Android icon pack (Arcticons, Lawnicons, or iOS pack APK) and it appears here automatically.",
+                            color = Color(0x88EBEBF5),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                    }
                 }
-                Slider(
-                    value = glassConfig.tintSlider,
-                    onValueChange = { onUpdateGlass(glassConfig.copy(tintSlider = it)) },
-                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = VetroPalette.IosBlue, inactiveTrackColor = Color(0x40FFFFFF))
-                )
-                HorizontalDivider(color = Color(0x22FFFFFF))
-                Text("Icon Finish", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconGlassStyle.entries.forEach { style ->
-                        val active = glassConfig.iconStyle == style
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (active) VetroPalette.IosBlue else Color(0x28FFFFFF))
-                                .iosBounceClick { onUpdateGlass(glassConfig.copy(iconStyle = style)) }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(style.label, color = Color.White, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+            }
+
+            // Liquid Glass Controls
+            OledCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Ultraclear", color = Color(0x99EBEBF5), fontSize = 12.sp)
+                        Text("Liquid Glass", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Frosted", color = Color(0x99EBEBF5), fontSize = 12.sp)
+                    }
+                    Slider(
+                        value = glassConfig.tintSlider,
+                        onValueChange = { onUpdateGlass(glassConfig.copy(tintSlider = it)) },
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = VetroPalette.IosBlue, inactiveTrackColor = Color(0x33FFFFFF))
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconGlassStyle.entries.forEach { style ->
+                            val active = glassConfig.iconStyle == style
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (active) VetroPalette.IosBlue else Color(0xFF2C2C2E))
+                                    .iosBounceClick { onUpdateGlass(glassConfig.copy(iconStyle = style)) }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(style.label, color = Color.White, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                            }
                         }
                     }
-                }
-                HorizontalDivider(color = Color(0x22FFFFFF))
-                SettingsToggleRow(Icons.Rounded.Layers, VetroPalette.IosBlue, "Reduce Transparency", glassConfig.reduceTransparency) {
-                    onUpdateGlass(glassConfig.copy(reduceTransparency = it))
-                }
-                SettingsToggleRow(Icons.Rounded.Contrast, VetroPalette.IosOrange, "Increase Contrast", glassConfig.increaseContrast) {
-                    onUpdateGlass(glassConfig.copy(increaseContrast = it))
-                }
-            }
-        }
-
-        GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true) {
-            Column {
-                SettingsRow(Icons.Rounded.Home, VetroPalette.IosBlue, "Default Home App", "Replace POCO") {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-                }
-                HorizontalDivider(color = Color(0x20FFFFFF), modifier = Modifier.padding(start = 58.dp))
-                SettingsRow(Icons.Rounded.NotificationsActive, VetroPalette.IosRed, "Dynamic Island Access", "Enable") {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                }
-                HorizontalDivider(color = Color(0x20FFFFFF), modifier = Modifier.padding(start = 58.dp))
-                SettingsRow(Icons.Rounded.Wifi, VetroPalette.IosBlue, "Wi-Fi", "Open") {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-                }
-                HorizontalDivider(color = Color(0x20FFFFFF), modifier = Modifier.padding(start = 58.dp))
-                SettingsRow(Icons.Rounded.Bluetooth, VetroPalette.IosBlue, "Bluetooth", "Open") {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                }
-            }
-        }
-
-        GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true) {
-            Column {
-                SettingsToggleRow(Icons.Rounded.AutoAwesome, VetroPalette.IosPurple, "Always Show Dynamic Island", islandAlwaysOn, onToggleIslandAlwaysOn)
-                HorizontalDivider(color = Color(0x20FFFFFF), modifier = Modifier.padding(start = 58.dp))
-                SettingsToggleRow(Icons.Rounded.Nightlight, VetroPalette.IosOrange, "StandBy Night Clock", standByEnabled, onToggleStandBy)
-            }
-        }
-
-        Text("WALLPAPER (NO GRADIENTS)", color = VetroPalette.LabelSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            VetroWallpapers.presets.forEachIndexed { index, (name, color) ->
-                val active = selectedWallpaperIndex == index
-                Column(modifier = Modifier.weight(1f).iosBounceClick { onSelectWallpaper(index) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(68.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (index == 0) Color(0x33FFFFFF) else color)
-                            .border(width = if (active) 2.dp else 1.dp, color = if (active) VetroPalette.IosBlue else Color(0x33FFFFFF), shape = RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (index == 0) Text("Live", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    OledToggleRow(Icons.Rounded.Layers, VetroPalette.IosBlue, "Reduce Transparency", glassConfig.reduceTransparency) {
+                        onUpdateGlass(glassConfig.copy(reduceTransparency = it))
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(name, color = if (active) VetroPalette.IosBlue else VetroPalette.LabelSecondary, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                    OledToggleRow(Icons.Rounded.Contrast, VetroPalette.IosOrange, "Increase Contrast", glassConfig.increaseContrast) {
+                        onUpdateGlass(glassConfig.copy(increaseContrast = it))
+                    }
                 }
+            }
+
+            // Solid Wallpapers (No Gradients)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                VetroWallpapers.presets.forEachIndexed { index, (name, color) ->
+                    val active = selectedWallpaperIndex == index
+                    Column(modifier = Modifier.weight(1f).iosBounceClick { onSelectWallpaper(index) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (index == 0) Color(0xFF2C2C2E) else color)
+                                .border(if (active) 2.dp else 1.dp, if (active) VetroPalette.IosBlue else Color(0x33FFFFFF), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (index == 0) Text("Live", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text(name, color = if (active) VetroPalette.IosBlue else Color(0x99EBEBF5), fontSize = 11.sp)
+                    }
+                }
+            }
+
+            OledCard {
+                OledNavRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v8.0.0") {}
             }
         }
 
-        GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true) {
-            SettingsRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v5.0.0") {}
+        // Bottom floating search capsule matching 1000300702.jpg
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 86.dp, start = 16.dp, end = 16.dp)
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xE61C1C1E))
+                .border(0.7.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Search, null, tint = Color(0x99EBEBF5), modifier = Modifier.size(18.dp))
+                Text("Search", color = Color(0x99EBEBF5), fontSize = 15.sp)
+            }
         }
     }
 }
 
 @Composable
-private fun IconPackOptionRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+private fun OledCard(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF1C1C1E))
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(color = Color(0x26FFFFFF), modifier = Modifier.padding(start = 58.dp))
+}
+
+@Composable
+private fun OledNavRow(icon: ImageVector, iconBg: Color, title: String, trailingText: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.size(30.dp).clip(IosIconSquircle).background(iconBg), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(title, color = Color.White, fontSize = 16.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (trailingText.isNotEmpty()) Text(trailingText, color = Color(0x88EBEBF5), fontSize = 15.sp)
+            Icon(Icons.Rounded.ChevronRight, null, tint = Color(0x55FFFFFF), modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun OledToggleRow(icon: ImageVector, iconBg: Color, title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.size(30.dp).clip(IosIconSquircle).background(iconBg), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(title, color = Color.White, fontSize = 16.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = VetroPalette.IosGreen)
+        )
+    }
+}
+
+@Composable
+private fun IconPackRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (selected) Color(0x28007AFF) else Color.Transparent)
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -243,43 +361,15 @@ private fun IconPackOptionRow(title: String, subtitle: String, selected: Boolean
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Box(modifier = Modifier.size(32.dp).clip(IosIconSquircle).background(if (selected) VetroPalette.IosBlue else Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Palette, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Box(modifier = Modifier.size(30.dp).clip(IosIconSquircle).background(if (selected) VetroPalette.IosBlue else Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Palette, null, tint = Color.White, modifier = Modifier.size(17.dp))
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(subtitle, color = VetroPalette.LabelSecondary, fontSize = 11.sp, maxLines = 1)
+                Text(subtitle, color = Color(0x88EBEBF5), fontSize = 11.sp, maxLines = 1)
             }
         }
-        Text(if (selected) "Active" else "", color = VetroPalette.IosBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun SettingsRow(icon: ImageVector, iconBg: Color, title: String, trailingText: String, onClick: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(30.dp).clip(IosIconSquircle).background(iconBg), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(title, color = Color.White, fontSize = 15.sp)
-        }
-        Text(trailingText, color = VetroPalette.LabelSecondary, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun SettingsToggleRow(icon: ImageVector, iconBg: Color, title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(30.dp).clip(IosIconSquircle).background(iconBg), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(title, color = Color.White, fontSize = 14.sp)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = VetroPalette.IosGreen))
+        if (selected) Text("Active", color = VetroPalette.IosBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }

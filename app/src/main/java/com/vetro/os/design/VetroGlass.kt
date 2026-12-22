@@ -49,7 +49,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -72,7 +74,7 @@ class ContinuousSquircleShape(private val exponent: Double = 4.4) : Shape {
         val b = size.height / 2f
         val cx = a
         val cy = b
-        val steps = 64
+        val steps = 40
         val invExp = 2.0 / exponent
         for (i in 0..steps) {
             val theta = (2.0 * Math.PI * i) / steps
@@ -90,6 +92,7 @@ class ContinuousSquircleShape(private val exponent: Double = 4.4) : Shape {
 val IosIconSquircle: Shape = ContinuousSquircleShape(4.4)
 
 enum class IconGlassStyle(val label: String) {
+    DARK("Dark"),
     CLASSIC("Classic"),
     CLEAR("Clear"),
     TINTED("Tinted")
@@ -99,7 +102,7 @@ data class LiquidGlassConfig(
     val tintSlider: Float = 0.38f,
     val reduceTransparency: Boolean = false,
     val increaseContrast: Boolean = false,
-    val iconStyle: IconGlassStyle = IconGlassStyle.CLASSIC,
+    val iconStyle: IconGlassStyle = IconGlassStyle.DARK,
     val iconPackPackage: String? = null
 ) {
     val effectiveAlpha: Float
@@ -208,6 +211,7 @@ fun LiquidGlassTabBar(
 ) {
     val cfg = LocalLiquidGlass.current
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
     var dragVelocityStretch by remember { mutableFloatStateOf(0f) }
@@ -299,6 +303,7 @@ fun LiquidGlassTabBar(
                                 dragVelocityStretch = (abs(dragAmount) / 140f).coerceIn(0f, 0.16f)
                                 val hovered = (dragOffsetPx / tabWidthPx).roundToInt().coerceIn(0, tabCount - 1)
                                 if (hovered != selectedIndex) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelect(hovered)
                                 }
                             },
@@ -333,7 +338,7 @@ fun LiquidGlassTabBar(
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .clickable(interactionSource = interaction, indication = null) { onSelect(index) },
+                            .clickable(interactionSource = interaction, indication = null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(index) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
