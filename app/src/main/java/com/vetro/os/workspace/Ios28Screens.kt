@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vetro.os.design.GlassComponentStyle
 import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.IosIconSquircle
 import com.vetro.os.design.VetroIconPack
@@ -178,7 +179,7 @@ fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             if (items.isNotEmpty()) {
-                GlassSurface(shape = RoundedCornerShape(999.dp), modifier = Modifier.iosBounceClick { onClearAll() }) {
+                GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { onClearAll() }) {
                     Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Rounded.DeleteSweep, null, tint = Color.White, modifier = Modifier.size(15.dp))
                         Text("Clear", color = Color.White, fontSize = 12.sp)
@@ -187,7 +188,7 @@ fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> 
             }
         }
 
-        GlassSurface(shape = RoundedCornerShape(24.dp)) {
+        GlassSurface(shape = RoundedCornerShape(24.dp), style = GlassComponentStyle.REGULAR_LARGE) {
             Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(VetroPalette.IosBlue), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -205,7 +206,7 @@ fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> 
 
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(items, key = { it.id }) { item ->
-                GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true) {
+                GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true, style = GlassComponentStyle.REGULAR_MEDIUM) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,

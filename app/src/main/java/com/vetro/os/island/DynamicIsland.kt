@@ -70,7 +70,7 @@ object IslandBridge {
 
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 11.0", "iOS 27 Liquid Glass tokens & 44dp Live Activities active.", "com.vetro.os", "now")
+            IslandNotification(1L, "VetroOS 13.0", "Real Apple iOS 27 Sketch JSON tokens, Type & geometry active.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vetro.os.design.GlassComponentStyle
 import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
@@ -119,7 +120,7 @@ fun CalculatorApp(onBack: () -> Unit) {
 fun TimerApp(secondsLeft: Int, running: Boolean, onStart: (Int) -> Unit, onPause: () -> Unit, onReset: () -> Unit, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C12)).statusBarsPadding().navigationBarsPadding().padding(top = 60.dp, bottom = 24.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
         MiniAppHeader("Timer", onBack)
-        GlassSurface(shape = CircleShape, modifier = Modifier.size(250.dp)) {
+        GlassSurface(shape = CircleShape, style = GlassComponentStyle.REGULAR_LARGE, modifier = Modifier.size(250.dp)) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(formatTimer(secondsLeft), color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.Thin)
             }
@@ -127,7 +128,7 @@ fun TimerApp(secondsLeft: Int, running: Boolean, onStart: (Int) -> Unit, onPause
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(60 to "1 min", 300 to "5 min", 900 to "15 min").forEach { (secs, label) ->
-                    GlassSurface(shape = RoundedCornerShape(999.dp), modifier = Modifier.iosBounceClick { onStart(secs) }) {
+                    GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { onStart(secs) }) {
                         Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                 }

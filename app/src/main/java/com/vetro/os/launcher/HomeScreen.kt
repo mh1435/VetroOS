@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vetro.os.design.GlassComponentStyle
 import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.IconGlassStyle
 import com.vetro.os.design.IosIconSquircle
@@ -212,7 +213,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .padding(bottom = 8.dp)
-                        .liquidGlass(RoundedCornerShape(999.dp))
+                        .liquidGlass(RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL)
                         .iosBounceClick { jiggleMode = false }
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                 ) {
@@ -245,7 +246,7 @@ fun HomeScreen(
 
             Row(
                 modifier = Modifier
-                    .liquidGlass(RoundedCornerShape(999.dp))
+                    .liquidGlass(RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL)
                     .iosBounceClick { showSpotlight = true }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -295,7 +296,7 @@ private fun HomePrimaryPage(
     onToggleJiggle: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        GlassSurface(modifier = Modifier.fillMaxWidth().height(108.dp), shape = RoundedCornerShape(28.dp)) {
+        GlassSurface(modifier = Modifier.fillMaxWidth().height(108.dp), shape = RoundedCornerShape(28.dp), style = GlassComponentStyle.WIDGET_GLASS) {
             Row(modifier = Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -343,8 +344,8 @@ private fun AppSquircle(
 
     val iconMod = when (cfg.iconStyle) {
         IconGlassStyle.DARK -> Modifier.size(58.dp).clip(IosIconSquircle).background(Color(0xFF1B1B1E)).border(0.9.dp, Color(0x38FFFFFF), IosIconSquircle)
-        IconGlassStyle.CLEAR -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = false)
-        IconGlassStyle.TINTED -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = true)
+        IconGlassStyle.CLEAR -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = false, style = GlassComponentStyle.CLEAR)
+        IconGlassStyle.TINTED -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = true, style = GlassComponentStyle.REGULAR_SMALL)
         IconGlassStyle.CLASSIC -> Modifier.size(58.dp).clip(IosIconSquircle).background(bgColor)
     }
 
@@ -466,7 +467,7 @@ private fun SpotlightOverlay(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Applications", color = Color(0x99EBEBF5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true) {
+                    GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true, style = GlassComponentStyle.APP_LIBRARY) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             coreHits.take(3).forEach { app ->
                                 Row(

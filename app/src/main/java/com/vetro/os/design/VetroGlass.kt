@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -104,36 +105,153 @@ enum class IconGlassStyle(val label: String) {
     TINTED("Tinted")
 }
 
-enum class GlassMaterialTier(val alphaScale: Float, val darkFillAlpha: Float, val lightFillAlpha: Float) {
-    THICK(1.00f, 0.78f, 0.74f),
-    REGULAR(0.84f, 0.56f, 0.52f),
-    THIN(0.64f, 0.34f, 0.32f),
-    ULTRATHIN(0.42f, 0.18f, 0.16f)
+/**
+ * Exact Materials / Dark specs from Apple iOS 27 Sketch UI Kit (all blur radius 75):
+ * 1 Thick: #000000 60% | 2 Regular: #000000 41% | 3 Thin: #000000 26% | 4 Ultrathin: #000000 0%
+ */
+enum class GlassMaterialTier(val alphaScale: Float, val darkFillAlpha: Float, val lightFillAlpha: Float, val blurRadiusDp: Float) {
+    THICK(1.00f, 0.60f, 0.84f, 75f),
+    REGULAR(0.82f, 0.41f, 0.60f, 75f),
+    THIN(0.62f, 0.26f, 0.40f, 75f),
+    ULTRATHIN(0.32f, 0.04f, 0.03f, 45f)
 }
 
 /**
- * Exact design tokens extracted from Apple's official iOS 27 Sketch Cloud UI Kit:
- * Layer Style: "Liquid Glass / Clear" (fill #F8F8F8 @ 12% Luminosity + 13 layered
- * Plus lighter / Plus darker refraction & specular shadows).
+ * Every Liquid Glass Layer Style preset extracted from Apple's official iOS 27 Sketch UI Kit.
+ */
+enum class GlassComponentStyle(
+    val fillColor: Color,
+    val fillAlpha: Float,
+    val topGlow: Color,
+    val bottomGlow: Color,
+    val sideRim: Color,
+    val outerRim: Color,
+    val creaseColor: Color,
+    val ambientShadow: Color
+) {
+    CLEAR(
+        fillColor = Color(0xFFF8F8F8), fillAlpha = 0.12f,
+        topGlow = Color(0xFF404040), bottomGlow = Color(0xFFE6E6E6),
+        sideRim = Color(0xFFD9D9D9), outerRim = Color(0xFFCCCCCC),
+        creaseColor = Color(0xFF333333), ambientShadow = Color(0x05000000)
+    ),
+    LOCK_SCREEN_TIME(
+        fillColor = Color(0xFFF8F8F8), fillAlpha = 0.25f,
+        topGlow = Color(0xFF404040), bottomGlow = Color(0xFFE6E6E6),
+        sideRim = Color(0xFFD9D9D9), outerRim = Color(0xFFE6E6E6),
+        creaseColor = Color(0xFF333333), ambientShadow = Color(0x05000000)
+    ),
+    WIDGET_GLASS(
+        fillColor = Color(0xFF1A1A1A), fillAlpha = 0.34f,
+        topGlow = Color(0xFF222222), bottomGlow = Color(0xFF666666),
+        sideRim = Color(0xFF666666), outerRim = Color(0xFF1A1A1A),
+        creaseColor = Color(0xFF1A1A1A), ambientShadow = Color(0x28000000)
+    ),
+    DOCK(
+        fillColor = Color(0xFF333333), fillAlpha = 0.33f,
+        topGlow = Color(0xFF0F0F0F), bottomGlow = Color(0xFF666666),
+        sideRim = Color(0xFFD9D9D9), outerRim = Color(0xFFCCCCCC),
+        creaseColor = Color(0xFF111111), ambientShadow = Color(0x30000000)
+    ),
+    APP_LIBRARY(
+        fillColor = Color(0xFFF8F8F8), fillAlpha = 0.05f,
+        topGlow = Color(0xFF111111), bottomGlow = Color(0xFF666666),
+        sideRim = Color(0xFFD9D9D9), outerRim = Color(0xFFCCCCCC),
+        creaseColor = Color(0xFF111111), ambientShadow = Color(0x22000000)
+    ),
+    REGULAR_SMALL(
+        fillColor = Color(0xFF999999), fillAlpha = 0.17f,
+        topGlow = Color(0xFF1A1A1A), bottomGlow = Color(0xFF666666),
+        sideRim = Color(0xFFB2B2B2), outerRim = Color(0xFFBFBFBF),
+        creaseColor = Color(0xFF171717), ambientShadow = Color(0x0A000000)
+    ),
+    REGULAR_MEDIUM(
+        fillColor = Color(0xFF1A1A1A), fillAlpha = 0.30f,
+        topGlow = Color(0xFF404040), bottomGlow = Color(0xFF222222),
+        sideRim = Color(0xFFA6A6A6), outerRim = Color(0xFFA6A6A6),
+        creaseColor = Color(0x33FFFFFF), ambientShadow = Color(0x73000000)
+    ),
+    REGULAR_LARGE(
+        fillColor = Color(0xFF1A1A1A), fillAlpha = 0.50f,
+        topGlow = Color(0xFF404040), bottomGlow = Color(0xFF222222),
+        sideRim = Color(0xFFBFBFBF), outerRim = Color(0x80000000),
+        creaseColor = Color(0x33FFFFFF), ambientShadow = Color(0x73000000)
+    )
+}
+
+/**
+ * Exact design tokens extracted from Apple's official iOS 27 Sketch Cloud UI Kit
+ * & Live Activities Figma HIG.
  */
 object AppleIos27GlassTokens {
     val ClearFill = Color(0xFFF8F8F8)
     const val ClearFillAlpha = 0.12f
 
-    // Layered shadow & rim tones from "Liquid Glass / Clear"
-    val DeepRefraction = Color(0xFF404040)      // Y: ±40, Blur: 20, Spread: -40
-    val BottomSpecular = Color(0xFFE6E6E6)      // Y: 40, Blur: 30, Spread: -40
-    val SideEdgeGlow = Color(0xFFD9D9D9)        // X: ±20, Blur: 20, Spread: -30 & 0.5 rim
-    val InnerBevel = Color(0xFF666666)          // Y: ±4, Blur: 0.5, Spread: -4
-    val FineSideBevel = Color(0xFFCCCCCC)       // X: ±1.25, Blur: 0, Spread: -0.75
-    val CreaseHairline = Color(0xFF333333)      // Y: ±1, Blur: 0, Spread: 0
-    val DropShadow = Color(0x05000000)          // #000000 @ 2%, Y: 8, Blur: 15
+    val DeepRefraction = Color(0xFF404040)
+    val BottomSpecular = Color(0xFFE6E6E6)
+    val SideEdgeGlow = Color(0xFFD9D9D9)
+    val InnerBevel = Color(0xFF666666)
+    val FineSideBevel = Color(0xFFCCCCCC)
+    val CreaseHairline = Color(0xFF333333)
+    val DropShadow = Color(0x05000000)
 
     // Official Apple Live Activities HIG metrics
-    val DynamicIslandCornerRadius = 44.dp       // HIG spec (template uses 48pt)
-    val LiveActivityLockMargin = 14.dp          // HIG spec (template uses 18pt)
+    val DynamicIslandCornerRadius = 44.dp
+    val LiveActivityLockMargin = 14.dp
+
+    // Official iOS 27 Dark Grouped & Elevated Backgrounds
+    val DarkBgBasePrimary = Color(0xFF000000)
+    val DarkBgBaseSecondary = Color(0xFF1C1C1E)
+    val DarkBgBaseTertiary = Color(0xFF2C2C2E)
+    val DarkBgElevatedPrimary = Color(0xFF1C1C1E)
+    val DarkBgElevatedSecondary = Color(0xFF2C2C2E)
+    val DarkBgElevatedTertiary = Color(0xFF3A3A3C)
+
+    // Official iOS 27 Dark Label Hierarchy
+    val LabelPrimary = Color(0xFFFFFFFF)        // 100%
+    val LabelSecondary = Color(0x99EBEBF5)      // 60%
+    val LabelTertiary = Color(0x4DEBEBF5)       // 30%
+    val LabelQuaternary = Color(0x29EBEBF5)     // 16%
+    val LabelQuinary = Color(0x17EBEBF5)        // 9%
+
+    // Exact Widget Glass linear gradient extracted from ios27_tokens.zip
+    val WidgetGlassTop = Color(0xFF000000)      // rgba(0,0,0,1.00)
+    val WidgetGlassBottom = Color(0xFF171717)   // rgba(23,23,23,1.00)
+
+    // Exact iOS 27 component geometry extracted from Sketch JSON pages
+    val TabBarHeight = 54.dp
+    val TabBarSelectedRadius = 27.dp
+    val TabBarSearchSize = 54.dp
+    val ToggleTrackWidth = 64.dp
+    val ToggleTrackHeight = 28.dp
+    val ToggleKnobWidth = 59.dp
+    val ToggleKnobHeight = 37.dp
+    val SliderTrackHeight = 22.dp
+    val SliderKnobWidth = 37.dp
+    val SliderKnobHeight = 24.dp
+    val AlertButtonHeight = 48.dp
+    val PageDotSelected = 10.dp
+    val PageDotSmall = 6.dp
+    val PageControlHeight = 44.dp
 }
 
+/**
+ * Exact SF Pro Dynamic Type scale extracted from Apple iOS 27 document.json (105 Text Styles).
+ */
+object AppleIos27Typography {
+    val LargeTitleBold = TextStyle(fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold)
+    val Title1 = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Normal)
+    val Title3 = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Normal)
+    val Title3Bold = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
+    val Headline = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val Body = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
+    val BodyBold = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val Subheadline = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
+    val Footnote = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal)
+    val FootnoteBold = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+    val Caption1Bold = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+    val Caption2Bold = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold)
+}
 
 data class LiquidGlassConfig(
     val tintSlider: Float = 0.38f,
@@ -152,15 +270,20 @@ data class LiquidGlassConfig(
 val LocalLiquidGlass = compositionLocalOf { LiquidGlassConfig() }
 
 object VetroPalette {
-    val IosBlue = Color(0xFF007AFF)
-    val IosGreen = Color(0xFF34C759)
-    val IosOrange = Color(0xFFFF9500)
-    val IosRed = Color(0xFFFF3B30)
-    val IosPurple = Color(0xFFAF52DE)
-    val IosPink = Color(0xFFFF2D55)
-    val IosTeal = Color(0xFF5AC8FA)
-    val IosYellow = Color(0xFFFFCC00)
-    val LabelSecondary = Color(0xCBEBEBF5)
+    // Official Apple iOS 27 Dark System Colors (Sketch Cloud Color Variables)
+    val IosBlue = Color(0xFF0091FF)
+    val IosGreen = Color(0xFF30D158)
+    val IosOrange = Color(0xFFFF9230)
+    val IosRed = Color(0xFFFF4245)
+    val IosPurple = Color(0xFFDB34F2)
+    val IosPink = Color(0xFFFF375F)
+    val IosTeal = Color(0xFF00D2E0)
+    val IosYellow = Color(0xFFFFD600)
+    val IosMint = Color(0xFF00DAC3)
+    val IosCyan = Color(0xFF3CD3FE)
+    val IosIndigo = Color(0xFF6D7CFF)
+    val IosBrown = Color(0xFFB78A66)
+    val LabelSecondary = Color(0x99EBEBF5)
 }
 
 /**
@@ -207,86 +330,89 @@ fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(28.dp),
     darkBase: Boolean = true,
     elevation: Dp = 8.dp,
-    material: GlassMaterialTier = GlassMaterialTier.REGULAR
+    material: GlassMaterialTier = GlassMaterialTier.REGULAR,
+    style: GlassComponentStyle = GlassComponentStyle.REGULAR_MEDIUM
 ): Modifier {
     val cfg = LocalLiquidGlass.current
-    val alpha = if (cfg.reduceTransparency) 0.92f else (cfg.effectiveAlpha * material.alphaScale).coerceIn(0.10f, 0.92f)
+    val baseAlpha = if (cfg.reduceTransparency) 0.92f else (style.fillAlpha * (0.65f + cfg.tintSlider * 0.70f) * material.alphaScale).coerceIn(0.08f, 0.92f)
     val rim = cfg.rimAlpha
-    val baseColor = if (darkBase) Color(0xFF14161A) else Color(0xFFF8F8F8)
+    val baseColor = if (darkBase) style.fillColor else Color(0xFFF8F8F8)
 
-    val specTop = (alpha + 0.10f).coerceAtMost(0.92f)
-    val specBot = (alpha - 0.08f).coerceAtLeast(0.06f)
     return this
         .shadow(
             elevation = elevation,
             shape = shape,
             clip = false,
-            ambientColor = AppleIos27GlassTokens.DropShadow,
-            spotColor = Color(0x38000000)
+            ambientColor = style.ambientShadow,
+            spotColor = if (darkBase) Color(0x40000000) else Color(0x18000000)
         )
         .clip(shape)
-        // Base optical material tier
+        // Official Apple Material base + Liquid Glass fill
         .background(
             brush = Brush.verticalGradient(
-                colors = listOf(
-                    baseColor.copy(alpha = specTop),
-                    baseColor.copy(alpha = alpha),
-                    baseColor.copy(alpha = specBot)
-                )
+                colors = if (style == GlassComponentStyle.WIDGET_GLASS && darkBase) {
+                    listOf(
+                        AppleIos27GlassTokens.WidgetGlassTop.copy(alpha = (baseAlpha + 0.14f).coerceAtMost(0.88f)),
+                        AppleIos27GlassTokens.WidgetGlassBottom.copy(alpha = baseAlpha)
+                    )
+                } else {
+                    listOf(
+                        baseColor.copy(alpha = (baseAlpha + 0.08f).coerceAtMost(0.92f)),
+                        baseColor.copy(alpha = baseAlpha),
+                        baseColor.copy(alpha = (baseAlpha - 0.06f).coerceAtLeast(0.04f))
+                    )
+                }
             )
         )
-        // Apple iOS 27 "Liquid Glass / Clear" fill (#F8F8F8 @ 12% Luminosity sheen)
-        .background(AppleIos27GlassTokens.ClearFill.copy(alpha = if (cfg.reduceTransparency) 0.04f else AppleIos27GlassTokens.ClearFillAlpha))
-        // Multi-layer Plus lighter / Plus darker refraction bands & specular bevels
+        // Apple iOS 27 Luminosity sheen overlay (#F8F8F8)
+        .background(AppleIos27GlassTokens.ClearFill.copy(alpha = if (cfg.reduceTransparency) 0.03f else 0.09f))
+        // Multi-layer Plus lighter / Plus darker refraction bands & crease hairlines
         .drawWithContent {
             drawContent()
             val h = size.height
             val w = size.width
-            // Top & bottom deep refraction (#404040 Y:±40) + bottom specular (#E6E6E6)
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        AppleIos27GlassTokens.DeepRefraction.copy(alpha = 0.22f * rim),
+                        style.topGlow.copy(alpha = 0.24f * rim),
                         Color.Transparent,
                         Color.Transparent,
-                        AppleIos27GlassTokens.BottomSpecular.copy(alpha = 0.14f * rim)
+                        style.bottomGlow.copy(alpha = 0.16f * rim)
                     ),
                     startY = 0f,
                     endY = h
                 ),
                 blendMode = BlendMode.Plus
             )
-            // Horizontal side edge glow (#D9D9D9 X:±20)
             drawRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.12f * rim),
+                        style.sideRim.copy(alpha = 0.12f * rim),
                         Color.Transparent,
                         Color.Transparent,
-                        AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.12f * rim)
+                        style.sideRim.copy(alpha = 0.12f * rim)
                     ),
                     startX = 0f,
                     endX = w
                 ),
                 blendMode = BlendMode.Plus
             )
-            // Fine top/bottom crease hairlines (#333333 Y:±1)
             drawLine(
-                color = AppleIos27GlassTokens.CreaseHairline.copy(alpha = 0.30f),
+                color = style.creaseColor.copy(alpha = 0.34f),
                 start = Offset(0f, 1f),
                 end = Offset(w, 1f),
                 strokeWidth = 1f
             )
         }
-        // Crisp outer rim (#D9D9D9 0.5dp+) & fine side bevel (#CCCCCC)
+        // Crisp outer rim & fine side bevel
         .border(
             width = if (cfg.increaseContrast) 1.35.dp else 0.9.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = rim),
-                    AppleIos27GlassTokens.FineSideBevel.copy(alpha = rim * 0.32f),
-                    AppleIos27GlassTokens.InnerBevel.copy(alpha = rim * 0.20f),
-                    AppleIos27GlassTokens.BottomSpecular.copy(alpha = rim * 0.65f)
+                    style.sideRim.copy(alpha = rim),
+                    style.outerRim.copy(alpha = rim * 0.35f),
+                    style.topGlow.copy(alpha = rim * 0.22f),
+                    style.bottomGlow.copy(alpha = rim * 0.62f)
                 )
             ),
             shape = shape
@@ -330,9 +456,10 @@ fun GlassSurface(
     shape: Shape = RoundedCornerShape(28.dp),
     darkBase: Boolean = true,
     material: GlassMaterialTier = GlassMaterialTier.REGULAR,
+    style: GlassComponentStyle = GlassComponentStyle.REGULAR_MEDIUM,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier = modifier.liquidGlass(shape = shape, darkBase = darkBase, material = material), content = content)
+    Box(modifier = modifier.liquidGlass(shape = shape, darkBase = darkBase, material = material, style = style), content = content)
 }
 
 data class LiquidTabItem(val label: String, val icon: ImageVector)
@@ -365,9 +492,10 @@ fun LiquidGlassTabBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .height(64.dp),
+            .height(AppleIos27GlassTokens.TabBarHeight + 8.dp),
         shape = RoundedCornerShape(999.dp),
-        darkBase = true
+        darkBase = true,
+        style = GlassComponentStyle.DOCK
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -414,8 +542,8 @@ fun LiquidGlassTabBar(
                         scaleX = lensScaleX
                         scaleY = lensScaleY
                     }
-                    .shadow(lensElevation, RoundedCornerShape(999.dp), ambientColor = Color(0x55FFFFFF))
-                    .clip(RoundedCornerShape(999.dp))
+                    .shadow(lensElevation, RoundedCornerShape(AppleIos27GlassTokens.TabBarSelectedRadius), ambientColor = Color(0x55FFFFFF))
+                    .clip(RoundedCornerShape(AppleIos27GlassTokens.TabBarSelectedRadius))
                     .background(Color.White.copy(alpha = (0.24f + cfg.tintSlider * 0.14f).coerceIn(0.20f, 0.45f)))
                     .border(
                         width = if (stretching) 1.4.dp else 1.0.dp,

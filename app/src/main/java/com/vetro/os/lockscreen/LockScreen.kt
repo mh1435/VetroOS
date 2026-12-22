@@ -85,6 +85,7 @@ import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.vetro.os.controlcenter.toggleRealTorch
 import com.vetro.os.design.AppleIos27GlassTokens
+import com.vetro.os.design.GlassComponentStyle
 import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
@@ -390,10 +391,10 @@ fun LockScreen(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            GlassSurface(shape = RoundedCornerShape(999.dp), modifier = Modifier.iosBounceClick { mode = LockMode.LOCKED }) {
+                            GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { mode = LockMode.LOCKED }) {
                                 Text("Cancel", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                             }
-                            GlassSurface(shape = RoundedCornerShape(999.dp), modifier = Modifier.iosBounceClick { mode = LockMode.LOCKED }) {
+                            GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { mode = LockMode.LOCKED }) {
                                 Text("Done", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                             }
                         }
@@ -496,7 +497,7 @@ fun LockScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (!latestNotificationTitle.isNullOrBlank()) {
-                            GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true, modifier = Modifier.fillMaxWidth().padding(horizontal = AppleIos27GlassTokens.LiveActivityLockMargin)) {
+                            GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true, style = GlassComponentStyle.REGULAR_MEDIUM, modifier = Modifier.fillMaxWidth().padding(horizontal = AppleIos27GlassTokens.LiveActivityLockMargin)) {
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                                     Text(latestNotificationTitle, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     if (!latestNotificationText.isNullOrBlank()) {
@@ -509,13 +510,13 @@ fun LockScreen(
 
                         if (showWidgets) {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                GlassSurface(shape = RoundedCornerShape(999.dp)) {
+                                GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL) {
                                     Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(Icons.Rounded.WbSunny, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                         Text("22°", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
-                                GlassSurface(shape = RoundedCornerShape(999.dp)) {
+                                GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL) {
                                     Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(Icons.Rounded.BatteryStd, null, tint = VetroPalette.IosGreen, modifier = Modifier.size(16.dp))
                                         Text("$batteryPercent%", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -552,7 +553,7 @@ fun LockScreen(
                                 )
                             }
 
-                            GlassSurface(shape = RoundedCornerShape(999.dp), modifier = Modifier.iosBounceClick { onUnlock() }) {
+                            GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { onUnlock() }) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
