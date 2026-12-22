@@ -298,7 +298,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 8.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 9.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(26.dp))
