@@ -1,18 +1,10 @@
-# VetroOS v2 — Full iOS Experience Launcher for Android & Virtual Master
+# VetroOS v4 — Debugged iOS 27 & iOS 28 Liquid Glass Edition
 
-**VetroOS v2** turns your Android phone or **Virtual Master** VM into a working iOS-style phone:
+## What's New & Fixed in v4
 
-- **Real installed apps** loaded from Android `PackageManager` inside iOS squircles
-- **Real swipe gestures:** pull down **top-right** for Control Center, pull down **middle** for Spotlight Search, swipe **right** for App Library
-- **Real hardware Control Center:**
-  - Drag the **Brightness slider** -> actually adjusts screen brightness immediately
-  - Drag the **Volume slider** -> actually adjusts real media volume (`AudioManager`)
-  - Tap **Flashlight** -> toggles real torch (`CameraManager`) with safe emulator fallback
-  - Tap **Wi-Fi / Bluetooth / Cellular / Airplane** -> toggles state & opens real Android system settings panels
-- **Dynamic Island + Live Activities:** live morphing pill for Music, Timer countdown, Charging %, and **real notifications**
-- **Lock Screen + StandBy Night Clock:** bold iOS clock, weather/battery widgets, and red-on-black StandBy mode
-- **Built-in iOS apps:** working **Calculator**, **Timer** (synced with Dynamic Island), **Notes**, and **Settings** (wallpapers, default Home app button, Notification Access button)
-
-## Build APK from your phone (zero PC needed)
-
-Upload to a public GitHub repo and run **Actions -> Build VetroOS APK -> Run workflow**. Download `app-debug.apk`, import into Virtual Master under **Apps**, and set **VetroOS** as your default **Home app**.
+- **Real Continuous iOS Squircle Shape (`ContinuousSquircleShape`):** Mathematical superellipse corners matching Apple's smooth icon curvature instead of plain rounded rectangles.
+- **Built-in iOS Icon Pack (`VetroIconPack`):** Automatically re-skins 20+ popular Android apps (WhatsApp, Instagram, Telegram, Discord, YouTube, TikTok, Chrome, Play Store, Camera, Photos, Spotify, Phone, Messages, Files/ZArchiver, Maps, Termux, GitHub, Magisk, Clock, Calculator, Settings, Notes) into cohesive iOS gradient squircles — with live **Classic**, **Clear Glass**, and **Tinted Glass** styles.
+- **Real Gliding Liquid Glass Droplet Physics:** Fixed the mid-glide stretch animation in `LiquidGlassTabBar` so the glass lens stretches horizontally (`1.24x`) and squishes vertically (`0.88x`) while gliding between tabs, then spring-settles with overshoot.
+- **Real iOS Press-Bounce & Screen Transitions:** Every app icon and Control Center tile squishes smoothly on press (`bounceClick`), and switching tabs or opening apps uses animated spring slide + scale + fade transitions instead of hard cuts.
+- **Debugged Icon Imports:** Fixed `ArrowBackIos` compatibility across Material Icons Extended versions by switching to `Icons.AutoMirrored.Rounded.ArrowBack`.
+- **Full Prior Features Kept:** iOS 27 Liquid Glass slider, Extra-Large Home Widget, iOS 28 Multitask window deck & Notification Center, Dynamic Island Live Activities, Control Center real Brightness/Volume/Torch/Settings panels, Lock Screen + StandBy, and `aosp-rom-blueprint/`.
