@@ -157,11 +157,7 @@ fun TimerApp(secondsLeft: Int, running: Boolean, onStart: (Int) -> Unit, onPause
 
 @Composable
 fun NotesApp(onBack: () -> Unit) {
-    var text by remember { mutableStateOf("VetroOS v2 Notes
-
-• Real apps inside iOS squircles
-• Real Control Center brightness & volume
-• Dynamic Island Live Activities") }
+    var text by remember { mutableStateOf("VetroOS v2 Notes\n\n• Real apps inside iOS squircles\n• Real Control Center brightness & volume\n• Dynamic Island Live Activities") }
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFF0E1016)).padding(top = 56.dp, bottom = 24.dp, start = 18.dp, end = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
