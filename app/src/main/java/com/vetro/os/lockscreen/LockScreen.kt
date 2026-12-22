@@ -84,6 +84,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.vetro.os.controlcenter.toggleRealTorch
+import com.vetro.os.design.AppleIos27GlassTokens
 import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
@@ -495,7 +496,7 @@ fun LockScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (!latestNotificationTitle.isNullOrBlank()) {
-                            GlassSurface(shape = RoundedCornerShape(20.dp), darkBase = true, modifier = Modifier.fillMaxWidth()) {
+                            GlassSurface(shape = RoundedCornerShape(24.dp), darkBase = true, modifier = Modifier.fillMaxWidth().padding(horizontal = AppleIos27GlassTokens.LiveActivityLockMargin)) {
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                                     Text(latestNotificationTitle, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     if (!latestNotificationText.isNullOrBlank()) {
@@ -591,21 +592,32 @@ private fun GlassLockClock(time: String, styleIndex: Int, scaleYFactor: Float, f
     ) {
         when (styleIndex) {
             0 -> {
+                // Apple iOS 27 "Lock Screen Time" Liquid Glass: #F8F8F8 @ 12% fill + dual specular rim
                 Text(
                     text = time,
-                    color = Color(0x36FFFFFF),
+                    color = AppleIos27GlassTokens.ClearFill.copy(alpha = 0.22f),
                     fontSize = fontSizeSp.sp,
                     fontWeight = FontWeight.Light,
                     letterSpacing = (-2).sp
                 )
                 Text(
                     text = time,
-                    color = Color(0xD8FFFFFF),
+                    color = AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.72f),
                     fontSize = fontSizeSp.sp,
                     fontWeight = FontWeight.Light,
                     letterSpacing = (-2).sp,
                     style = TextStyle.Default.copy(
-                        drawStyle = Stroke(width = 3.2f, join = StrokeJoin.Round)
+                        drawStyle = Stroke(width = 4.2f, join = StrokeJoin.Round)
+                    )
+                )
+                Text(
+                    text = time,
+                    color = Color(0xE6FFFFFF),
+                    fontSize = fontSizeSp.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-2).sp,
+                    style = TextStyle.Default.copy(
+                        drawStyle = Stroke(width = 1.6f, join = StrokeJoin.Round)
                     )
                 )
             }

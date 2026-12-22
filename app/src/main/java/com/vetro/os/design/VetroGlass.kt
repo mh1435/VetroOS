@@ -41,7 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -97,6 +103,37 @@ enum class IconGlassStyle(val label: String) {
     CLEAR("Clear"),
     TINTED("Tinted")
 }
+
+enum class GlassMaterialTier(val alphaScale: Float, val darkFillAlpha: Float, val lightFillAlpha: Float) {
+    THICK(1.00f, 0.78f, 0.74f),
+    REGULAR(0.84f, 0.56f, 0.52f),
+    THIN(0.64f, 0.34f, 0.32f),
+    ULTRATHIN(0.42f, 0.18f, 0.16f)
+}
+
+/**
+ * Exact design tokens extracted from Apple's official iOS 27 Sketch Cloud UI Kit:
+ * Layer Style: "Liquid Glass / Clear" (fill #F8F8F8 @ 12% Luminosity + 13 layered
+ * Plus lighter / Plus darker refraction & specular shadows).
+ */
+object AppleIos27GlassTokens {
+    val ClearFill = Color(0xFFF8F8F8)
+    const val ClearFillAlpha = 0.12f
+
+    // Layered shadow & rim tones from "Liquid Glass / Clear"
+    val DeepRefraction = Color(0xFF404040)      // Y: ±40, Blur: 20, Spread: -40
+    val BottomSpecular = Color(0xFFE6E6E6)      // Y: 40, Blur: 30, Spread: -40
+    val SideEdgeGlow = Color(0xFFD9D9D9)        // X: ±20, Blur: 20, Spread: -30 & 0.5 rim
+    val InnerBevel = Color(0xFF666666)          // Y: ±4, Blur: 0.5, Spread: -4
+    val FineSideBevel = Color(0xFFCCCCCC)       // X: ±1.25, Blur: 0, Spread: -0.75
+    val CreaseHairline = Color(0xFF333333)      // Y: ±1, Blur: 0, Spread: 0
+    val DropShadow = Color(0x05000000)          // #000000 @ 2%, Y: 8, Blur: 15
+
+    // Official Apple Live Activities HIG metrics
+    val DynamicIslandCornerRadius = 44.dp       // HIG spec (template uses 48pt)
+    val LiveActivityLockMargin = 14.dp          // HIG spec (template uses 18pt)
+}
+
 
 data class LiquidGlassConfig(
     val tintSlider: Float = 0.38f,
@@ -169,22 +206,122 @@ fun ProvideLiquidGlass(config: LiquidGlassConfig, content: @Composable () -> Uni
 fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(28.dp),
     darkBase: Boolean = true,
-    elevation: Dp = 10.dp
+    elevation: Dp = 8.dp,
+    material: GlassMaterialTier = GlassMaterialTier.REGULAR
 ): Modifier {
     val cfg = LocalLiquidGlass.current
-    val alpha = cfg.effectiveAlpha
+    val alpha = if (cfg.reduceTransparency) 0.92f else (cfg.effectiveAlpha * material.alphaScale).coerceIn(0.10f, 0.92f)
     val rim = cfg.rimAlpha
-    val baseColor = if (darkBase) Color(0xFF14161A) else Color(0xFFF2F2F7)
+    val baseColor = if (darkBase) Color(0xFF14161A) else Color(0xFFF8F8F8)
 
+    val specTop = (alpha + 0.10f).coerceAtMost(0.92f)
+    val specBot = (alpha - 0.08f).coerceAtLeast(0.06f)
     return this
-        .shadow(elevation = elevation, shape = shape, clip = false, ambientColor = Color(0x55000000))
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            clip = false,
+            ambientColor = AppleIos27GlassTokens.DropShadow,
+            spotColor = Color(0x38000000)
+        )
         .clip(shape)
-        .background(baseColor.copy(alpha = alpha))
+        // Base optical material tier
+        .background(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    baseColor.copy(alpha = specTop),
+                    baseColor.copy(alpha = alpha),
+                    baseColor.copy(alpha = specBot)
+                )
+            )
+        )
+        // Apple iOS 27 "Liquid Glass / Clear" fill (#F8F8F8 @ 12% Luminosity sheen)
+        .background(AppleIos27GlassTokens.ClearFill.copy(alpha = if (cfg.reduceTransparency) 0.04f else AppleIos27GlassTokens.ClearFillAlpha))
+        // Multi-layer Plus lighter / Plus darker refraction bands & specular bevels
+        .drawWithContent {
+            drawContent()
+            val h = size.height
+            val w = size.width
+            // Top & bottom deep refraction (#404040 Y:±40) + bottom specular (#E6E6E6)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        AppleIos27GlassTokens.DeepRefraction.copy(alpha = 0.22f * rim),
+                        Color.Transparent,
+                        Color.Transparent,
+                        AppleIos27GlassTokens.BottomSpecular.copy(alpha = 0.14f * rim)
+                    ),
+                    startY = 0f,
+                    endY = h
+                ),
+                blendMode = BlendMode.Plus
+            )
+            // Horizontal side edge glow (#D9D9D9 X:±20)
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.12f * rim),
+                        Color.Transparent,
+                        Color.Transparent,
+                        AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.12f * rim)
+                    ),
+                    startX = 0f,
+                    endX = w
+                ),
+                blendMode = BlendMode.Plus
+            )
+            // Fine top/bottom crease hairlines (#333333 Y:±1)
+            drawLine(
+                color = AppleIos27GlassTokens.CreaseHairline.copy(alpha = 0.30f),
+                start = Offset(0f, 1f),
+                end = Offset(w, 1f),
+                strokeWidth = 1f
+            )
+        }
+        // Crisp outer rim (#D9D9D9 0.5dp+) & fine side bevel (#CCCCCC)
         .border(
-            width = if (cfg.increaseContrast) 1.3.dp else 0.85.dp,
-            color = Color.White.copy(alpha = rim),
+            width = if (cfg.increaseContrast) 1.35.dp else 0.9.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = rim),
+                    AppleIos27GlassTokens.FineSideBevel.copy(alpha = rim * 0.32f),
+                    AppleIos27GlassTokens.InnerBevel.copy(alpha = rim * 0.20f),
+                    AppleIos27GlassTokens.BottomSpecular.copy(alpha = rim * 0.65f)
+                )
+            ),
             shape = shape
         )
+}
+
+/**
+ * iOS 27 ScrollEdgeEffect (.soft / .hard) helper for toolbars, tab bars & sheet headers.
+ */
+fun Modifier.iosScrollEdgeEffect(
+    topEdge: Boolean = false,
+    soft: Boolean = true,
+    tint: Color = Color(0xFF0A0B0E)
+): Modifier = drawWithContent {
+    drawContent()
+    val bandHeight = if (soft) size.height * 0.28f else 2.dp.toPx()
+    if (topEdge) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = if (soft) listOf(tint.copy(alpha = 0.42f), Color.Transparent)
+                else listOf(Color(0x55FFFFFF), Color(0x55FFFFFF)),
+                startY = 0f,
+                endY = bandHeight
+            )
+        )
+    } else {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = if (soft) listOf(Color.Transparent, tint.copy(alpha = 0.46f))
+                else listOf(Color(0x44FFFFFF), Color(0x44FFFFFF)),
+                startY = size.height - bandHeight,
+                endY = size.height
+            )
+        )
+    }
 }
 
 @Composable
@@ -192,9 +329,10 @@ fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
     darkBase: Boolean = true,
+    material: GlassMaterialTier = GlassMaterialTier.REGULAR,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier = modifier.liquidGlass(shape = shape, darkBase = darkBase), content = content)
+    Box(modifier = modifier.liquidGlass(shape = shape, darkBase = darkBase, material = material), content = content)
 }
 
 data class LiquidTabItem(val label: String, val icon: ImageVector)

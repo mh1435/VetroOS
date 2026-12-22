@@ -111,7 +111,7 @@ val coreVetroApps = listOf(
     VetroAppItem("Control", Icons.Rounded.Tune, Color(0xFF007AFF), "System", VetroAppRoute.CONTROL_CENTER),
     VetroAppItem("Lock", Icons.Rounded.Lock, Color(0xFF5856D6), "System", VetroAppRoute.LOCK_SCREEN),
     VetroAppItem("Calculator", Icons.Rounded.Calculate, Color(0xFFFF9500), "Utilities", VetroAppRoute.CALCULATOR),
-    VetroAppItem("Timer", Icons.Rounded.Timer, Color(0xFF1C1C1E), "Utilities", VetroAppRoute.TIMER),
+    VetroAppItem("Timer", Icons.Rounded.Timer, Color(0xFFFF9500), "Utilities", VetroAppRoute.TIMER),
     VetroAppItem("Notes", Icons.Rounded.Notes, Color(0xFFFFCC00), "Productivity", VetroAppRoute.NOTES)
 )
 
@@ -122,6 +122,7 @@ fun HomeScreen(
     useCustomIconPack: Boolean,
     onOpenRoute: (VetroAppRoute) -> Unit,
     onOpenControlCenter: () -> Unit,
+    onSpotlightOpenChange: (Boolean) -> Unit = {},
     currentTime: String,
     currentDate: String,
     batteryPercent: Int = 100,
@@ -137,6 +138,7 @@ fun HomeScreen(
     var entered by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { entered = true }
+    LaunchedEffect(showSpotlight) { onSpotlightOpenChange(showSpotlight) }
     val entranceScale by animateFloatAsState(
         targetValue = if (entered) 1f else 0.94f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
@@ -298,7 +300,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 9.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 10.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(26.dp))
@@ -448,7 +450,7 @@ private fun SpotlightOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xD80A0A0D))
+            .background(Color(0xB8080A10))
             .clickable { onClose() }
             .statusBarsPadding()
             .navigationBarsPadding()

@@ -93,7 +93,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 42.dp, bottom = 148.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 56.dp, bottom = 112.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Settings", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
@@ -120,7 +120,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("VetroOS 9.0 • 120Hz Glass", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("VetroOS 10.0 • 120Hz Glass", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
                             Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -262,31 +262,14 @@ fun SettingsScreen(
             }
 
             OledCard {
-                OledNavRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v9.0.0") {}
+                OledNavRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v10.0.0") {}
             }
         }
 
-        // Bottom floating search capsule matching 1000300702.jpg
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 86.dp, start = 16.dp, end = 16.dp)
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xE61C1C1E))
-                .border(0.7.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Search, null, tint = Color(0x99EBEBF5), modifier = Modifier.size(18.dp))
-                Text("Search", color = Color(0x99EBEBF5), fontSize = 15.sp)
-            }
-        }
-    }
+        
 }
+}
+
 
 @Composable
 private fun OledCard(content: @Composable () -> Unit) {

@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,7 +87,7 @@ fun CalculatorApp(onBack: () -> Unit) {
 
     val rows = listOf(listOf("AC", "+/-", "%", "÷"), listOf("7", "8", "9", "×"), listOf("4", "5", "6", "-"), listOf("1", "2", "3", "+"), listOf("0", ".", "="))
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.Black).padding(top = 56.dp, bottom = 28.dp, start = 18.dp, end = 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().padding(top = 60.dp, bottom = 20.dp, start = 18.dp, end = 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
         MiniAppHeader("Calculator", onBack)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(display, color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp))
@@ -115,7 +117,7 @@ fun CalculatorApp(onBack: () -> Unit) {
 
 @Composable
 fun TimerApp(secondsLeft: Int, running: Boolean, onStart: (Int) -> Unit, onPause: () -> Unit, onReset: () -> Unit, onBack: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C12)).padding(top = 56.dp, bottom = 36.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0C12)).statusBarsPadding().navigationBarsPadding().padding(top = 60.dp, bottom = 24.dp, start = 20.dp, end = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
         MiniAppHeader("Timer", onBack)
         GlassSurface(shape = CircleShape, modifier = Modifier.size(250.dp)) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -156,7 +158,7 @@ fun NotesApp(onBack: () -> Unit) {
         ).joinToString("\n")
     }
     var text by remember { mutableStateOf(initialNote) }
-    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0E1016)).padding(top = 56.dp, bottom = 24.dp, start = 18.dp, end = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF0E1016)).statusBarsPadding().navigationBarsPadding().padding(top = 60.dp, bottom = 20.dp, start = 18.dp, end = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MiniAppHeader("Notes", onBack)
         Text("Notes", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         OutlinedTextField(

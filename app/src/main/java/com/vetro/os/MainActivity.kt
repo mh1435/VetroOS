@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,6 +26,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -46,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +115,7 @@ fun VetroOSRoot(activity: Activity) {
     var glassConfig by remember { mutableStateOf(LiquidGlassConfig()) }
     var currentRoute by remember { mutableStateOf(VetroAppRoute.HOME) }
     var showControlCenter by remember { mutableStateOf(false) }
+    var spotlightOpen by remember { mutableStateOf(false) }
     var selectedWallpaperIndex by remember { mutableIntStateOf(0) }
 
     var wifiEnabled by remember { mutableStateOf(true) }
@@ -186,6 +191,11 @@ fun VetroOSRoot(activity: Activity) {
     }
 
     val bgColor = VetroWallpapers.presets.getOrElse(selectedWallpaperIndex) { VetroWallpapers.presets[0] }.second
+    val backdropBlur by animateDpAsState(
+        targetValue = if (showControlCenter || spotlightOpen || islandExpanded) 24.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+        label = "realOpticalBlur"
+    )
     val homeScale by animateFloatAsState(
         targetValue = if (showControlCenter) 0.93f else 1f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
@@ -197,6 +207,7 @@ fun VetroOSRoot(activity: Activity) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .blur(backdropBlur)
                     .graphicsLayer {
                         scaleX = homeScale
                         scaleY = homeScale
@@ -221,6 +232,7 @@ fun VetroOSRoot(activity: Activity) {
                             useCustomIconPack = !useFlatBuiltIn,
                             onOpenRoute = { currentRoute = it },
                             onOpenControlCenter = { showControlCenter = true },
+                            onSpotlightOpenChange = { spotlightOpen = it },
                             currentTime = currentTime,
                             currentDate = currentDate,
                             batteryPercent = batteryPercent
@@ -272,7 +284,7 @@ fun VetroOSRoot(activity: Activity) {
             }
 
             // Floating draggable Liquid Glass dock padded cleanly ABOVE Android's real navigation bar
-            if (navIndex >= 0 && !showControlCenter) {
+            if (navIndex >= 0 && !showControlCenter && !spotlightOpen) {
                 LiquidGlassTabBar(
                     tabs = navTabs,
                     selectedIndex = navIndex,
@@ -321,6 +333,17 @@ fun VetroOSRoot(activity: Activity) {
                     onOpenTimer = { showControlCenter = false; currentRoute = VetroAppRoute.TIMER },
                     onOpenCalculator = { showControlCenter = false; currentRoute = VetroAppRoute.CALCULATOR },
                     onDismiss = { showControlCenter = false }
+                )
+            }
+
+            if (islandExpanded && !showControlCenter) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { islandExpanded = false }
                 )
             }
 

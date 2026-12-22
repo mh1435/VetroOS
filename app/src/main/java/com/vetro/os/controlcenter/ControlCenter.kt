@@ -16,7 +16,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,7 +78,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,6 +111,7 @@ fun toggleRealTorch(context: Context, enable: Boolean) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ControlCenterOverlay(
     wifiEnabled: Boolean,
@@ -135,13 +140,17 @@ fun ControlCenterOverlay(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var expandedMedia by remember { mutableStateOf(false) }
+    var hotspotEnabled by remember { mutableStateOf(false) }
+    var vpnEnabled by remember { mutableStateOf(false) }
+    var lowPowerEnabled by remember { mutableStateOf(false) }
     var mediaProgress by remember { mutableFloatStateOf(0.28f) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xCC060608))
+            .background(Color(0x8806080E))
             .clickable { if (expandedMedia) expandedMedia = false else onDismiss() }
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -297,34 +306,43 @@ fun ControlCenterOverlay(
                         ) {
                             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CcCircle(Icons.Rounded.AirplanemodeActive, airplaneEnabled, Color.White, VetroPalette.IosOrange) {
-                                        onToggleAirplane()
-                                        runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) }
-                                    }
-                                    CcCircle(Icons.Rounded.WifiTethering, false, Color.White, VetroPalette.IosBlue) {
-                                        runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
-                                    }
+                                    CcCircle(
+                                        Icons.Rounded.AirplanemodeActive, airplaneEnabled, Color.White, VetroPalette.IosOrange,
+                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleAirplane() },
+                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) } }
+                                    )
+                                    CcCircle(
+                                        Icons.Rounded.WifiTethering, hotspotEnabled, Color.White, VetroPalette.IosGreen,
+                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); hotspotEnabled = !hotspotEnabled },
+                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } }
+                                    )
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    CcCircle(Icons.Rounded.Wifi, wifiEnabled, Color.White, Color(0xFF1C1C1E)) {
-                                        onToggleWifi()
-                                        runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-                                    }
-                                    // Mini 2x2 sub-grid inside Connectivity card
+                                    CcCircle(
+                                        Icons.Rounded.Wifi, wifiEnabled, Color.White, VetroPalette.IosBlue,
+                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleWifi() },
+                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+                                    )
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MiniDot(Icons.Rounded.CellTower, cellularEnabled, VetroPalette.IosGreen, Color.White) {
-                                                onToggleCellular()
-                                                runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
-                                            }
-                                            MiniDot(Icons.Rounded.Bluetooth, bluetoothEnabled, Color.White, VetroPalette.IosBlue) {
-                                                onToggleBluetooth()
-                                                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                                            }
+                                            MiniDot(Icons.Rounded.CellTower, cellularEnabled, VetroPalette.IosGreen, Color.White,
+                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleCellular() },
+                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) } }
+                                            )
+                                            MiniDot(Icons.Rounded.Bluetooth, bluetoothEnabled, Color.White, VetroPalette.IosBlue,
+                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleBluetooth() },
+                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
+                                            )
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MiniDot(Icons.Rounded.WifiTethering, false, Color(0x30FFFFFF), Color.White) {}
-                                            MiniDot(Icons.Rounded.Public, false, Color(0x30FFFFFF), Color.White) {}
+                                            MiniDot(Icons.Rounded.WifiTethering, hotspotEnabled, VetroPalette.IosGreen, Color.White,
+                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); hotspotEnabled = !hotspotEnabled },
+                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } }
+                                            )
+                                            MiniDot(Icons.Rounded.Public, vpnEnabled, VetroPalette.IosBlue, Color.White,
+                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vpnEnabled = !vpnEnabled },
+                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } }
+                                            )
                                         }
                                     }
                                 }
@@ -443,8 +461,9 @@ fun ControlCenterOverlay(
 
                     // Row 4: Battery / Low Power, Silent
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        BigCircleToggle(Icons.Rounded.BatteryStd, false, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+                        BigCircleToggle(Icons.Rounded.BatteryStd, lowPowerEnabled, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            lowPowerEnabled = !lowPowerEnabled
                         }
                         BigCircleToggle(Icons.Rounded.NotificationsOff, focusEnabled, VetroPalette.IosRed, Color.White, Modifier.weight(1f), onToggleFocus)
                         Spacer(modifier = Modifier.weight(2f))
@@ -455,28 +474,30 @@ fun ControlCenterOverlay(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CcCircle(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit) {
+private fun CcCircle(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .size(56.dp)
             .clip(CircleShape)
             .background(if (active) activeBg else Color(0x2EFFFFFF))
-            .iosBounceClick(onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(24.dp))
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MiniDot(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit) {
+private fun MiniDot(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .size(26.dp)
             .clip(CircleShape)
             .background(if (active) activeBg else Color(0x2EFFFFFF))
-            .clickable { onClick() },
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(14.dp))

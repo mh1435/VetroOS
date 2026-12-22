@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vetro.os.design.AppleIos27GlassTokens
 import com.vetro.os.design.VetroPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,7 +70,7 @@ object IslandBridge {
 
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 9.0", "Real wallpaper, draggable glass dock & icon pack loader active.", "com.vetro.os", "now")
+            IslandNotification(1L, "VetroOS 11.0", "iOS 27 Liquid Glass tokens & 44dp Live Activities active.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox
@@ -111,16 +112,16 @@ fun DynamicIsland(
     onDismissNotification: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(if (expanded) 30.dp else 999.dp)
+    val shape = RoundedCornerShape(if (expanded) AppleIos27GlassTokens.DynamicIslandCornerRadius else 999.dp)
 
     Box(
         modifier = modifier
             .animateContentSize(animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow))
             .clip(shape)
             .background(Color(0xFF0A0A0C))
-            .border(width = 0.8.dp, color = Color(0x38FFFFFF), shape = shape)
+            .border(width = 0.85.dp, color = AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.34f), shape = shape)
             .clickable { onToggleExpand() }
-            .padding(horizontal = if (expanded) 16.dp else 12.dp, vertical = if (expanded) 12.dp else 6.dp)
+            .padding(horizontal = if (expanded) AppleIos27GlassTokens.LiveActivityLockMargin else 12.dp, vertical = if (expanded) 12.dp else 6.dp)
     ) {
         AnimatedContent(
             targetState = Pair(mode, expanded),
