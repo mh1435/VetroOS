@@ -73,7 +73,7 @@ fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
                         Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    modifier = if (spec != null) Modifier.size(36.dp).clip(IosIconSquircle).background(Brush.linearGradient(spec.gradient))
+                                    modifier = if (spec != null) Modifier.size(36.dp).clip(IosIconSquircle).background(spec.backgroundColor)
                                     else Modifier.size(36.dp).liquidGlass(IosIconSquircle),
                                     contentAlignment = Alignment.Center
                                 ) {

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,16 +42,18 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,13 +61,11 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 
-/**
- * True continuous-curvature Apple iOS Squircle (superellipse |x|^n + |y|^n = 1).
- */
-class ContinuousSquircleShape(private val exponent: Double = 4.2) : Shape {
+class ContinuousSquircleShape(private val exponent: Double = 4.4) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val path = Path()
         val a = size.width / 2f
@@ -94,56 +96,57 @@ enum class IconGlassStyle(val label: String) {
 }
 
 data class LiquidGlassConfig(
-    /** iOS 27 Liquid Glass Slider: 0f = ultraclear, 0.5f = default, 1f = fully tinted */
-    val tintSlider: Float = 0.40f,
+    val tintSlider: Float = 0.38f,
     val reduceTransparency: Boolean = false,
     val increaseContrast: Boolean = false,
-    val iconStyle: IconGlassStyle = IconGlassStyle.CLASSIC
+    val iconStyle: IconGlassStyle = IconGlassStyle.CLASSIC,
+    val iconPackPackage: String? = null
 ) {
     val effectiveAlpha: Float
-        get() = if (reduceTransparency) 0.90f else (0.12f + tintSlider * 0.56f).coerceIn(0.10f, 0.90f)
+        get() = if (reduceTransparency) 0.92f else (0.18f + tintSlider * 0.54f).coerceIn(0.14f, 0.92f)
 
     val rimAlpha: Float
-        get() = if (increaseContrast) 0.94f else (0.44f + (1f - tintSlider) * 0.36f).coerceIn(0.36f, 0.92f)
+        get() = if (increaseContrast) 0.90f else (0.34f + (1f - tintSlider) * 0.34f).coerceIn(0.28f, 0.88f)
 }
 
 val LocalLiquidGlass = compositionLocalOf { LiquidGlassConfig() }
 
 object VetroPalette {
-    val IosBlue = Color(0xFF0A84FF)
-    val IosGreen = Color(0xFF30D158)
-    val IosOrange = Color(0xFFFF9F0A)
-    val IosRed = Color(0xFFFF453A)
-    val IosPurple = Color(0xFFBF5AF2)
-    val IosPink = Color(0xFFFF375F)
-    val IosTeal = Color(0xFF64D2FF)
-    val IosYellow = Color(0xFFFFD60A)
-    val LabelSecondary = Color(0xC2EBEBF5)
+    val IosBlue = Color(0xFF007AFF)
+    val IosGreen = Color(0xFF34C759)
+    val IosOrange = Color(0xFFFF9500)
+    val IosRed = Color(0xFFFF3B30)
+    val IosPurple = Color(0xFFAF52DE)
+    val IosPink = Color(0xFFFF2D55)
+    val IosTeal = Color(0xFF5AC8FA)
+    val IosYellow = Color(0xFFFFCC00)
+    val LabelSecondary = Color(0xCBEBEBF5)
 }
 
+/**
+ * Wallpaper presets: default uses the phone's REAL live wallpaper (Color.Transparent).
+ * Additional options are clean SOLID non-gradient colors only.
+ */
 object VetroWallpapers {
-    val presets: List<Pair<String, List<Color>>> = listOf(
-        "iOS 27" to listOf(Color(0xFF07112B), Color(0xFF144B9E), Color(0xFF6F2E94), Color(0xFF070C1A)),
-        "Liquid" to listOf(Color(0xFF062133), Color(0xFF0E7490), Color(0xFF1D4ED8), Color(0xFF050F1E)),
-        "Rose" to listOf(Color(0xFF280B24), Color(0xFFA02A66), Color(0xFF3D246C), Color(0xFF0D0816)),
-        "Titanium" to listOf(Color(0xFF12151E), Color(0xFF343E54), Color(0xFF1A202C), Color(0xFF07090E))
+    val presets: List<Pair<String, Color>> = listOf(
+        "Live" to Color.Transparent,
+        "OLED" to Color(0xFF000000),
+        "Graphite" to Color(0xFF1C1C1E),
+        "Charcoal" to Color(0xFF2C2C2E)
     )
 }
 
 fun <T> vetroSpring(
     stiffness: Float = Spring.StiffnessMediumLow,
-    damping: Float = 0.70f
+    damping: Float = 0.68f
 ) = spring<T>(dampingRatio = damping, stiffness = stiffness)
 
-/**
- * Smooth iOS press-squish bounce animation for icons, tiles & buttons.
- */
 fun Modifier.iosBounceClick(onClick: () -> Unit): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.86f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
         label = "iosBounce"
     )
     this
@@ -162,39 +165,21 @@ fun ProvideLiquidGlass(config: LiquidGlassConfig, content: @Composable () -> Uni
 @Composable
 fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(28.dp),
-    darkBase: Boolean = false,
-    elevation: Dp = 12.dp
+    darkBase: Boolean = true,
+    elevation: Dp = 10.dp
 ): Modifier {
     val cfg = LocalLiquidGlass.current
     val alpha = cfg.effectiveAlpha
     val rim = cfg.rimAlpha
-    val baseColor = if (darkBase) Color(0xFF121826) else Color(0xFFFFFFFF)
-    val topAlpha = (alpha + if (darkBase) 0.14f else 0.18f).coerceAtMost(0.95f)
-    val midAlpha = alpha.coerceIn(0.08f, 0.90f)
-    val botAlpha = (alpha - 0.08f).coerceAtLeast(0.06f)
+    val baseColor = if (darkBase) Color(0xFF14161A) else Color(0xFFF2F2F7)
 
     return this
-        .shadow(elevation = elevation, shape = shape, clip = false, ambientColor = Color(0x4A000000))
+        .shadow(elevation = elevation, shape = shape, clip = false, ambientColor = Color(0x55000000))
         .clip(shape)
-        .background(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    baseColor.copy(alpha = topAlpha),
-                    baseColor.copy(alpha = midAlpha),
-                    baseColor.copy(alpha = botAlpha)
-                )
-            )
-        )
+        .background(baseColor.copy(alpha = alpha))
         .border(
-            width = if (cfg.increaseContrast) 1.35.dp else 0.95.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = rim),
-                    Color.White.copy(alpha = rim * 0.28f),
-                    Color.White.copy(alpha = rim * 0.12f),
-                    Color.White.copy(alpha = rim * 0.48f)
-                )
-            ),
+            width = if (cfg.increaseContrast) 1.3.dp else 0.85.dp,
+            color = Color.White.copy(alpha = rim),
             shape = shape
         )
 }
@@ -203,7 +188,7 @@ fun Modifier.liquidGlass(
 fun GlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(28.dp),
-    darkBase: Boolean = false,
+    darkBase: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier.liquidGlass(shape = shape, darkBase = darkBase), content = content)
@@ -212,7 +197,7 @@ fun GlassSurface(
 data class LiquidTabItem(val label: String, val icon: ImageVector)
 
 /**
- * Signature iOS 26/27 Liquid Glass floating capsule bar with REAL gliding droplet stretch physics!
+ * Real finger-draggable Liquid Glass capsule bar with velocity-based droplet stretch & spring snap.
  */
 @Composable
 fun LiquidGlassTabBar(
@@ -222,85 +207,122 @@ fun LiquidGlassTabBar(
     modifier: Modifier = Modifier
 ) {
     val cfg = LocalLiquidGlass.current
-    var isGliding by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    var isDragging by remember { mutableStateOf(false) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var dragVelocityStretch by remember { mutableFloatStateOf(0f) }
+    var tapGliding by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedIndex) {
-        isGliding = true
-        delay(170)
-        isGliding = false
+        tapGliding = true
+        delay(220)
+        tapGliding = false
     }
 
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .height(68.dp),
+            .height(64.dp),
         shape = RoundedCornerShape(999.dp),
         darkBase = true
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(5.dp)
+                .padding(4.dp)
         ) {
-            val tabWidth = maxWidth / tabs.size
-            val indicatorX by animateDpAsState(
-                targetValue = tabWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.64f, stiffness = Spring.StiffnessMediumLow),
-                label = "liquidLensX"
-            )
-            val lensScaleX by animateFloatAsState(
-                targetValue = if (isGliding) 1.24f else 1.0f,
-                animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium),
-                label = "liquidLensStretchX"
-            )
-            val lensScaleY by animateFloatAsState(
-                targetValue = if (isGliding) 0.88f else 1.03f,
-                animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
-                label = "liquidLensSquishY"
+            val tabCount = tabs.size
+            val totalWidthPx = with(density) { maxWidth.toPx() }
+            val tabWidthDp = maxWidth / tabCount
+            val tabWidthPx = totalWidthPx / tabCount
+            val targetPx = (selectedIndex * tabWidthPx).coerceIn(0f, (tabCount - 1) * tabWidthPx)
+
+            val animatedPx by animateFloatAsState(
+                targetValue = if (isDragging) dragOffsetPx else targetPx,
+                animationSpec = if (isDragging) spring(stiffness = Spring.StiffnessHigh, dampingRatio = 0.85f)
+                else spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMediumLow),
+                label = "glassLensPx"
             )
 
-            // Gliding Liquid Glass Lens Pill
+            val stretching = isDragging || tapGliding
+            val lensScaleX by animateFloatAsState(
+                targetValue = if (isDragging) (1.14f + dragVelocityStretch).coerceAtMost(1.30f) else if (tapGliding) 1.24f else 1.0f,
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+                label = "lensStretchX"
+            )
+            val lensScaleY by animateFloatAsState(
+                targetValue = if (stretching) 0.88f else 1.02f,
+                animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium),
+                label = "lensStretchY"
+            )
+            val lensElevation by animateDpAsState(
+                targetValue = if (stretching) 14.dp else 6.dp,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "lensElev"
+            )
+
+            // Active draggable & gliding glass lens
             Box(
                 modifier = Modifier
-                    .offset(x = indicatorX)
-                    .width(tabWidth)
+                    .offset { IntOffset(animatedPx.roundToInt(), 0) }
+                    .width(tabWidthDp)
                     .fillMaxHeight()
                     .graphicsLayer {
                         scaleX = lensScaleX
                         scaleY = lensScaleY
                     }
-                    .shadow(10.dp, RoundedCornerShape(999.dp), ambientColor = Color(0x66FFFFFF))
+                    .shadow(lensElevation, RoundedCornerShape(999.dp), ambientColor = Color(0x55FFFFFF))
                     .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = (0.40f + cfg.tintSlider * 0.16f).coerceAtMost(0.62f)),
-                                Color.White.copy(alpha = (0.18f + cfg.tintSlider * 0.12f).coerceAtMost(0.44f)),
-                                Color.White.copy(alpha = 0.28f)
-                            )
-                        )
-                    )
+                    .background(Color.White.copy(alpha = (0.24f + cfg.tintSlider * 0.14f).coerceIn(0.20f, 0.45f)))
                     .border(
-                        width = 1.2.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.90f),
-                                Color.White.copy(alpha = 0.24f),
-                                Color.White.copy(alpha = 0.50f)
-                            )
-                        ),
+                        width = if (stretching) 1.4.dp else 1.0.dp,
+                        color = Color.White.copy(alpha = if (stretching) 0.88f else 0.55f),
                         shape = RoundedCornerShape(999.dp)
                     )
             )
 
-            Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(tabCount, tabWidthPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { startOffset ->
+                                isDragging = true
+                                dragOffsetPx = (startOffset.x - tabWidthPx / 2f)
+                                    .coerceIn(0f, (tabCount - 1) * tabWidthPx)
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragOffsetPx = (dragOffsetPx + dragAmount)
+                                    .coerceIn(0f, (tabCount - 1) * tabWidthPx)
+                                dragVelocityStretch = (abs(dragAmount) / 140f).coerceIn(0f, 0.16f)
+                                val hovered = (dragOffsetPx / tabWidthPx).roundToInt().coerceIn(0, tabCount - 1)
+                                if (hovered != selectedIndex) {
+                                    onSelect(hovered)
+                                }
+                            },
+                            onDragEnd = {
+                                val snapped = (dragOffsetPx / tabWidthPx).roundToInt().coerceIn(0, tabCount - 1)
+                                onSelect(snapped)
+                                isDragging = false
+                                dragVelocityStretch = 0f
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                                dragVelocityStretch = 0f
+                            }
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 tabs.forEachIndexed { index, item ->
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
+                    val isSelected = index == selectedIndex
                     val scale by animateFloatAsState(
-                        targetValue = if (pressed) 1.18f else if (index == selectedIndex) 1.06f else 0.95f,
-                        animationSpec = spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium),
+                        targetValue = if (pressed) 1.18f else if (isSelected) 1.08f else 0.94f,
+                        animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium),
                         label = "tabScale$index"
                     )
                     Column(
@@ -318,14 +340,14 @@ fun LiquidGlassTabBar(
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.label,
-                            tint = if (index == selectedIndex) Color.White else Color(0xA6EBEBF5),
+                            tint = if (isSelected) Color.White else Color(0xA6EBEBF5),
                             modifier = Modifier.size(21.dp)
                         )
                         Text(
                             text = item.label,
-                            color = if (index == selectedIndex) Color.White else Color(0xA6EBEBF5),
+                            color = if (isSelected) Color.White else Color(0xA6EBEBF5),
                             fontSize = 10.sp,
-                            fontWeight = if (index == selectedIndex) FontWeight.SemiBold else FontWeight.Medium
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         )
                     }
                 }

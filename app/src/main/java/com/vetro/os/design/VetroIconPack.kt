@@ -28,41 +28,43 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 data class VetroIconStyleSpec(
     val icon: ImageVector,
-    val gradient: List<Color>,
+    val backgroundColor: Color,
     val tint: Color = Color.White
 )
 
 /**
- * Built-in iOS Icon Pack mapping popular Android apps to cohesive iOS squircle vectors & gradients.
+ * Clean SOLID flat color iOS icon fallback pack (zero gradients).
+ * Users can also load ANY third-party Android icon pack (appfilter.xml) from Settings.
  */
 object VetroIconPack {
     fun resolve(label: String, packageName: String): VetroIconStyleSpec? {
         val key = "$label $packageName".lowercase()
         return when {
-            "whatsapp" in key -> VetroIconStyleSpec(Icons.Rounded.ChatBubble, listOf(Color(0xFF4CE578), Color(0xFF1E9E45)))
-            "telegram" in key -> VetroIconStyleSpec(Icons.Rounded.Send, listOf(Color(0xFF3FB8FF), Color(0xFF0A7EC2)))
-            "discord" in key -> VetroIconStyleSpec(Icons.Rounded.Forum, listOf(Color(0xFF7289FF), Color(0xFF4E5BD6)))
-            "instagram" in key -> VetroIconStyleSpec(Icons.Rounded.Photo, listOf(Color(0xFFFFA930), Color(0xFFE1306C), Color(0xFF833AB4)))
-            "youtube" in key -> VetroIconStyleSpec(Icons.Rounded.PlayArrow, listOf(Color(0xFFFF453A), Color(0xFFD70015)))
-            "tiktok" in key || "musically" in key -> VetroIconStyleSpec(Icons.Rounded.VideoLibrary, listOf(Color(0xFF23252C), Color(0xFF090A0D)))
-            "spotify" in key || "music" in key -> VetroIconStyleSpec(Icons.Rounded.MusicNote, listOf(Color(0xFFFF375F), Color(0xFFD70040)))
-            "chrome" in key || "browser" in key || "safari" in key -> VetroIconStyleSpec(Icons.Rounded.Explore, listOf(Color(0xFF5AD2FF), Color(0xFF0A84FF)))
-            "play store" in key || "vending" in key -> VetroIconStyleSpec(Icons.Rounded.Shop, listOf(Color(0xFF3FA9FF), Color(0xFF0055D4)))
-            "camera" in key -> VetroIconStyleSpec(Icons.Rounded.CameraAlt, listOf(Color(0xFF636366), Color(0xFF2C2C2E)))
-            "gallery" in key || "photos" in key -> VetroIconStyleSpec(Icons.Rounded.Photo, listOf(Color(0xFFFF6B8B), Color(0xFFBF5AF2)))
-            "phone" in key || "dialer" in key -> VetroIconStyleSpec(Icons.Rounded.Phone, listOf(Color(0xFF34C759), Color(0xFF1F8A3A)))
-            "message" in key || "sms" in key -> VetroIconStyleSpec(Icons.Rounded.ChatBubble, listOf(Color(0xFF34C759), Color(0xFF0FA958)))
-            "calendar" in key -> VetroIconStyleSpec(Icons.Rounded.CalendarMonth, listOf(Color(0xFFFFFFFF), Color(0xFFE5E5EA)), tint = Color(0xFFFF3B30))
-            "clock" in key || "alarm" in key -> VetroIconStyleSpec(Icons.Rounded.Schedule, listOf(Color(0xFF2C2C2E), Color(0xFF0F0F12)))
-            "calculator" in key -> VetroIconStyleSpec(Icons.Rounded.Calculate, listOf(Color(0xFFFF9F0A), Color(0xFFFF6B00)))
-            "note" in key -> VetroIconStyleSpec(Icons.Rounded.Notes, listOf(Color(0xFFFFD60A), Color(0xFFE0A800)))
-            "maps" in key -> VetroIconStyleSpec(Icons.Rounded.Map, listOf(Color(0xFF34C759), Color(0xFF0A84FF)))
-            "zarchiver" in key || "files" in key || "file manager" in key -> VetroIconStyleSpec(Icons.Rounded.Folder, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF)))
-            "termux" in key -> VetroIconStyleSpec(Icons.Rounded.Terminal, listOf(Color(0xFF2B2F3A), Color(0xFF0C0E13)))
-            "github" in key -> VetroIconStyleSpec(Icons.Rounded.Code, listOf(Color(0xFF3A3D47), Color(0xFF111318)))
-            "magisk" in key -> VetroIconStyleSpec(Icons.Rounded.Security, listOf(Color(0xFF32D79B), Color(0xFF007A6B)))
-            "settings" in key -> VetroIconStyleSpec(Icons.Rounded.Settings, listOf(Color(0xFF8E8E93), Color(0xFF505056)))
-            "google" in key -> VetroIconStyleSpec(Icons.Rounded.Public, listOf(Color(0xFF4285F4), Color(0xFF0A84FF)))
+            "whatsapp" in key -> VetroIconStyleSpec(Icons.Rounded.ChatBubble, Color(0xFF25D366))
+            "telegram" in key -> VetroIconStyleSpec(Icons.Rounded.Send, Color(0xFF229ED9))
+            "discord" in key -> VetroIconStyleSpec(Icons.Rounded.Forum, Color(0xFF5865F2))
+            "instagram" in key -> VetroIconStyleSpec(Icons.Rounded.Photo, Color(0xFFE1306C))
+            "youtube" in key -> VetroIconStyleSpec(Icons.Rounded.PlayArrow, Color(0xFFFF0000))
+            "tiktok" in key || "musically" in key -> VetroIconStyleSpec(Icons.Rounded.VideoLibrary, Color(0xFF111114))
+            "spotify" in key -> VetroIconStyleSpec(Icons.Rounded.MusicNote, Color(0xFF1DB954))
+            "music" in key -> VetroIconStyleSpec(Icons.Rounded.MusicNote, Color(0xFFFA2D48))
+            "chrome" in key || "browser" in key || "safari" in key -> VetroIconStyleSpec(Icons.Rounded.Explore, Color(0xFF007AFF))
+            "play store" in key || "vending" in key -> VetroIconStyleSpec(Icons.Rounded.Shop, Color(0xFF0A84FF))
+            "camera" in key -> VetroIconStyleSpec(Icons.Rounded.CameraAlt, Color(0xFF3A3A3C))
+            "gallery" in key || "photos" in key -> VetroIconStyleSpec(Icons.Rounded.Photo, Color(0xFFFFFFFF), tint = Color(0xFF007AFF))
+            "phone" in key || "dialer" in key -> VetroIconStyleSpec(Icons.Rounded.Phone, Color(0xFF34C759))
+            "message" in key || "sms" in key -> VetroIconStyleSpec(Icons.Rounded.ChatBubble, Color(0xFF34C759))
+            "calendar" in key -> VetroIconStyleSpec(Icons.Rounded.CalendarMonth, Color(0xFFFFFFFF), tint = Color(0xFFFF3B30))
+            "clock" in key || "alarm" in key -> VetroIconStyleSpec(Icons.Rounded.Schedule, Color(0xFF1C1C1E))
+            "calculator" in key -> VetroIconStyleSpec(Icons.Rounded.Calculate, Color(0xFFFF9500))
+            "note" in key -> VetroIconStyleSpec(Icons.Rounded.Notes, Color(0xFFFFCC00))
+            "maps" in key -> VetroIconStyleSpec(Icons.Rounded.Map, Color(0xFF30D158))
+            "zarchiver" in key || "files" in key || "file manager" in key -> VetroIconStyleSpec(Icons.Rounded.Folder, Color(0xFF007AFF))
+            "termux" in key -> VetroIconStyleSpec(Icons.Rounded.Terminal, Color(0xFF161618))
+            "github" in key -> VetroIconStyleSpec(Icons.Rounded.Code, Color(0xFF1F2328))
+            "magisk" in key -> VetroIconStyleSpec(Icons.Rounded.Security, Color(0xFF00AF9B))
+            "settings" in key -> VetroIconStyleSpec(Icons.Rounded.Settings, Color(0xFF8E8E93))
+            "google" in key -> VetroIconStyleSpec(Icons.Rounded.Public, Color(0xFF4285F4))
             else -> null
         }
     }

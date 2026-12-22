@@ -4,12 +4,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,14 +46,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vetro.os.design.VetroPalette
-import com.vetro.os.design.vetroSpring
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -68,8 +69,7 @@ object IslandBridge {
 
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 4.0", "New iOS squircle icon pack & gliding glass lens active.", "com.vetro.os", "now"),
-            IslandNotification(2L, "iOS 27 Liquid Glass", "Drag the slider in Settings from Ultraclear to Tinted.", "com.vetro.os", "1m")
+            IslandNotification(1L, "VetroOS 5.0", "Real wallpaper, draggable glass dock & icon pack loader active.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox
@@ -111,59 +111,61 @@ fun DynamicIsland(
     onDismissNotification: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(if (expanded) 34.dp else 999.dp)
+    val shape = RoundedCornerShape(if (expanded) 30.dp else 999.dp)
 
     Box(
         modifier = modifier
-            .animateContentSize(animationSpec = vetroSpring(damping = 0.66f))
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow))
             .clip(shape)
-            .background(Color.Black)
-            .border(width = 0.85.dp, brush = Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x16FFFFFF))), shape = shape)
+            .background(Color(0xFF0A0A0C))
+            .border(width = 0.8.dp, color = Color(0x38FFFFFF), shape = shape)
             .clickable { onToggleExpand() }
-            .padding(horizontal = if (expanded) 18.dp else 14.dp, vertical = if (expanded) 14.dp else 8.dp)
+            .padding(horizontal = if (expanded) 16.dp else 12.dp, vertical = if (expanded) 12.dp else 6.dp)
     ) {
-        AnimatedContent(targetState = Pair(mode, expanded), transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "islandContent") { (activeMode, isExp) ->
+        AnimatedContent(
+            targetState = Pair(mode, expanded),
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.65f))) togetherWith fadeOut(tween(120))
+            },
+            label = "islandMorph"
+        ) { (activeMode, isExp) ->
             if (!isExp) {
                 when (activeMode) {
-                    IslandMode.IDLE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                        Box(modifier = Modifier.size(11.dp).clip(CircleShape).background(Color(0xFF191F2E)))
-                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF0E1320)))
+                    IslandMode.IDLE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF1E222B)))
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF11151C)))
                     }
-                    IslandMode.MEDIA -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Box(modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(Brush.linearGradient(listOf(VetroPalette.IosPurple, VetroPalette.IosPink))), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    IslandMode.MEDIA -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(modifier = Modifier.size(19.dp).clip(CircleShape).background(VetroPalette.IosPink), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(12.dp))
                         }
-                        Spacer(modifier = Modifier.width(34.dp))
                         MiniWaveform(active = isPlaying)
                     }
-                    IslandMode.TIMER -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Icon(Icons.Rounded.Timer, null, tint = VetroPalette.IosOrange, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(24.dp))
-                        Text(formatTimer(timerSecondsLeft), color = VetroPalette.IosOrange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    IslandMode.TIMER -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.Timer, null, tint = VetroPalette.IosOrange, modifier = Modifier.size(15.dp))
+                        Text(formatTimer(timerSecondsLeft), color = VetroPalette.IosOrange, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    IslandMode.CHARGING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Icon(Icons.Rounded.BatteryChargingFull, null, tint = VetroPalette.IosGreen, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(20.dp))
-                        Text("$batteryPercent%", color = VetroPalette.IosGreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    IslandMode.CHARGING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.BatteryChargingFull, null, tint = VetroPalette.IosGreen, modifier = Modifier.size(15.dp))
+                        Text("$batteryPercent%", color = VetroPalette.IosGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    IslandMode.NOTIFICATION -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Rounded.Notifications, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(16.dp))
-                        Text(notification?.title ?: "Alert", color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IslandMode.NOTIFICATION -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Notifications, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(14.dp))
+                        Text(notification?.title ?: "Alert", color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             } else {
-                Column(modifier = Modifier.fillMaxWidth(0.92f)) {
+                Column(modifier = Modifier.fillMaxWidth(0.90f)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(
-                                    Brush.linearGradient(
-                                        when (activeMode) {
-                                            IslandMode.TIMER -> listOf(VetroPalette.IosOrange, VetroPalette.IosRed)
-                                            IslandMode.CHARGING -> listOf(VetroPalette.IosGreen, VetroPalette.IosTeal)
-                                            else -> listOf(VetroPalette.IosPurple, VetroPalette.IosBlue)
-                                        }
-                                    )
+                                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(
+                                    when (activeMode) {
+                                        IslandMode.TIMER -> VetroPalette.IosOrange
+                                        IslandMode.CHARGING -> VetroPalette.IosGreen
+                                        IslandMode.NOTIFICATION -> VetroPalette.IosBlue
+                                        else -> VetroPalette.IosPink
+                                    }
                                 ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -176,7 +178,7 @@ fun DynamicIsland(
                                     },
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -184,12 +186,12 @@ fun DynamicIsland(
                                 Text(
                                     text = when (activeMode) {
                                         IslandMode.TIMER -> "Timer Running"
-                                        IslandMode.CHARGING -> "Fast Charging"
+                                        IslandMode.CHARGING -> "Charging"
                                         IslandMode.NOTIFICATION -> notification?.title ?: "Notification"
                                         else -> trackTitle
                                     },
                                     color = Color.White,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -197,8 +199,8 @@ fun DynamicIsland(
                                 Text(
                                     text = when (activeMode) {
                                         IslandMode.TIMER -> "${formatTimer(timerSecondsLeft)} remaining"
-                                        IslandMode.CHARGING -> "$batteryPercent% • Optimized"
-                                        IslandMode.NOTIFICATION -> notification?.text ?: "Tap to dismiss"
+                                        IslandMode.CHARGING -> "$batteryPercent%"
+                                        IslandMode.NOTIFICATION -> notification?.text ?: "Tap Clear to dismiss"
                                         else -> artist
                                     },
                                     color = VetroPalette.LabelSecondary,
@@ -212,7 +214,7 @@ fun DynamicIsland(
                             MiniWaveform(active = isPlaying)
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     if (activeMode == IslandMode.NOTIFICATION) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Box(modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x33FFFFFF)).clickable { onDismissNotification() }.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -222,7 +224,7 @@ fun DynamicIsland(
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             IconButton(onClick = {}) { Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White) }
-                            IconButton(onClick = onTogglePlay) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp)) }
+                            IconButton(onClick = onTogglePlay) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
                             IconButton(onClick = {}) { Icon(Icons.Rounded.SkipNext, null, tint = Color.White) }
                         }
                     }
@@ -235,13 +237,13 @@ fun DynamicIsland(
 @Composable
 private fun MiniWaveform(active: Boolean) {
     val transition = rememberInfiniteTransition(label = "wave")
-    val bar1 by transition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse), label = "b1")
-    val bar2 by transition.animateFloat(0.9f, 0.3f, infiniteRepeatable(tween(340, easing = LinearEasing), RepeatMode.Reverse), label = "b2")
-    val bar3 by transition.animateFloat(0.45f, 0.95f, infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse), label = "b3")
+    val bar1 by transition.animateFloat(0.32f, 1f, infiniteRepeatable(tween(400, easing = LinearEasing), RepeatMode.Reverse), label = "b1")
+    val bar2 by transition.animateFloat(0.95f, 0.28f, infiniteRepeatable(tween(320, easing = LinearEasing), RepeatMode.Reverse), label = "b2")
+    val bar3 by transition.animateFloat(0.40f, 0.92f, infiniteRepeatable(tween(470, easing = LinearEasing), RepeatMode.Reverse), label = "b3")
 
-    Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         listOf(bar1, bar2, bar3).forEach { fraction ->
-            Box(modifier = Modifier.width(3.dp).height(if (active) (16 * fraction).dp else 5.dp).clip(RoundedCornerShape(999.dp)).background(VetroPalette.IosPink))
+            Box(modifier = Modifier.width(2.5.dp).height(if (active) (13 * fraction).dp else 4.dp).clip(RoundedCornerShape(999.dp)).background(VetroPalette.IosPink))
         }
     }
 }

@@ -5,36 +5,34 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SignalCellularAlt
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,12 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.vetro.os.apps.CalculatorApp
 import com.vetro.os.apps.NotesApp
 import com.vetro.os.apps.TimerApp
@@ -68,6 +64,7 @@ import com.vetro.os.island.IslandBridge
 import com.vetro.os.island.IslandMode
 import com.vetro.os.launcher.HomeScreen
 import com.vetro.os.launcher.VetroAppRoute
+import com.vetro.os.launcher.discoverIconPacks
 import com.vetro.os.launcher.loadDeviceApps
 import com.vetro.os.lockscreen.LockScreen
 import com.vetro.os.settings.SettingsScreen
@@ -81,6 +78,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         enableEdgeToEdge()
         setContent {
             VetroOSRoot(this)
@@ -91,7 +89,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun VetroOSRoot(activity: Activity) {
     val context = LocalContext.current
-    val deviceApps = remember { loadDeviceApps(context) }
+    val installedIconPacks = remember { discoverIconPacks(context) }
+    var selectedIconPackPkg by remember { mutableStateOf<String?>(null) }
+
+    val realPackPkg = selectedIconPackPkg?.takeIf { it != "__VETRO_FLAT__" }
+    val useFlatBuiltIn = selectedIconPackPkg == "__VETRO_FLAT__"
+    val deviceApps = remember(realPackPkg) { loadDeviceApps(context, realPackPkg) }
 
     var glassConfig by remember { mutableStateOf(LiquidGlassConfig()) }
     var currentRoute by remember { mutableStateOf(VetroAppRoute.HOME) }
@@ -108,7 +111,7 @@ fun VetroOSRoot(activity: Activity) {
     var brightness by remember { mutableFloatStateOf(0.8f) }
     var volume by remember { mutableFloatStateOf(0.6f) }
     var standByEnabled by remember { mutableStateOf(true) }
-    var islandAlwaysOn by remember { mutableStateOf(true) }
+    var islandAlwaysOn by remember { mutableStateOf(false) }
 
     var isPlaying by remember { mutableStateOf(true) }
     var islandExpanded by remember { mutableStateOf(false) }
@@ -170,66 +173,85 @@ fun VetroOSRoot(activity: Activity) {
         else -> -1
     }
 
-    val wallpaperColors = VetroWallpapers.presets[selectedWallpaperIndex].second
+    val bgColor = VetroWallpapers.presets.getOrElse(selectedWallpaperIndex) { VetroWallpapers.presets[0] }.second
+    val homeScale by animateFloatAsState(
+        targetValue = if (showControlCenter) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+        label = "ccScaleBehind"
+    )
 
-    ProvideLiquidGlass(glassConfig) {
-        Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(wallpaperColors))) {
-            AnimatedContent(
-                targetState = currentRoute,
-                transitionSpec = {
-                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220))) togetherWith
-                        (fadeOut(tween(170)) + scaleOut(targetScale = 1.04f, animationSpec = tween(170)))
-                },
-                label = "routeTransition"
-            ) { route ->
-                when (route) {
-                    VetroAppRoute.HOME -> HomeScreen(
-                        deviceApps = deviceApps,
-                        onOpenRoute = { currentRoute = it },
-                        onOpenControlCenter = { showControlCenter = true },
-                        currentTime = currentTime,
-                        currentDate = currentDate
-                    )
-                    VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps)
-                    VetroAppRoute.NOTIFICATIONS -> NotificationsWorkspace(
-                        items = inbox,
-                        onRemove = { IslandBridge.removeFromInbox(it) },
-                        onClearAll = { IslandBridge.clearAll() }
-                    )
-                    VetroAppRoute.SETTINGS -> SettingsScreen(
-                        glassConfig = glassConfig,
-                        onUpdateGlass = { glassConfig = it },
-                        selectedWallpaperIndex = selectedWallpaperIndex,
-                        onSelectWallpaper = { selectedWallpaperIndex = it },
-                        standByEnabled = standByEnabled,
-                        onToggleStandBy = { standByEnabled = it },
-                        islandAlwaysOn = islandAlwaysOn,
-                        onToggleIslandAlwaysOn = { islandAlwaysOn = it }
-                    )
-                    VetroAppRoute.CALCULATOR -> CalculatorApp(onBack = { currentRoute = VetroAppRoute.HOME })
-                    VetroAppRoute.TIMER -> TimerApp(
-                        secondsLeft = timerSecondsLeft,
-                        running = timerRunning,
-                        onStart = { timerSecondsLeft = it; timerRunning = true },
-                        onPause = { timerRunning = false },
-                        onReset = { timerRunning = false; timerSecondsLeft = 0 },
-                        onBack = { currentRoute = VetroAppRoute.HOME }
-                    )
-                    VetroAppRoute.NOTES -> NotesApp(onBack = { currentRoute = VetroAppRoute.HOME })
-                    VetroAppRoute.LOCK_SCREEN -> LockScreen(
-                        currentTime = currentTime,
-                        currentDate = currentDate,
-                        batteryPercent = batteryPercent,
-                        standByEnabled = standByEnabled,
-                        onUnlock = { currentRoute = VetroAppRoute.HOME }
-                    )
-                    VetroAppRoute.CONTROL_CENTER -> {
-                        showControlCenter = true
-                        currentRoute = VetroAppRoute.HOME
+    ProvideLiquidGlass(glassConfig.copy(iconPackPackage = realPackPkg)) {
+        Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = homeScale
+                        scaleY = homeScale
+                    }
+            ) {
+                AnimatedContent(
+                    targetState = currentRoute,
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + scaleIn(initialScale = 0.93f, animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))) togetherWith
+                            (fadeOut(tween(150)) + scaleOut(targetScale = 1.04f, animationSpec = tween(150)))
+                    },
+                    label = "routeTransition"
+                ) { route ->
+                    when (route) {
+                        VetroAppRoute.HOME -> HomeScreen(
+                            deviceApps = deviceApps,
+                            useCustomIconPack = !useFlatBuiltIn,
+                            onOpenRoute = { currentRoute = it },
+                            onOpenControlCenter = { showControlCenter = true },
+                            currentTime = currentTime,
+                            currentDate = currentDate
+                        )
+                        VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps)
+                        VetroAppRoute.NOTIFICATIONS -> NotificationsWorkspace(
+                            items = inbox,
+                            onRemove = { IslandBridge.removeFromInbox(it) },
+                            onClearAll = { IslandBridge.clearAll() }
+                        )
+                        VetroAppRoute.SETTINGS -> SettingsScreen(
+                            glassConfig = glassConfig,
+                            onUpdateGlass = { glassConfig = it },
+                            selectedWallpaperIndex = selectedWallpaperIndex,
+                            onSelectWallpaper = { selectedWallpaperIndex = it },
+                            installedIconPacks = installedIconPacks,
+                            selectedIconPackPkg = selectedIconPackPkg,
+                            onSelectIconPack = { selectedIconPackPkg = it },
+                            standByEnabled = standByEnabled,
+                            onToggleStandBy = { standByEnabled = it },
+                            islandAlwaysOn = islandAlwaysOn,
+                            onToggleIslandAlwaysOn = { islandAlwaysOn = it }
+                        )
+                        VetroAppRoute.CALCULATOR -> CalculatorApp(onBack = { currentRoute = VetroAppRoute.HOME })
+                        VetroAppRoute.TIMER -> TimerApp(
+                            secondsLeft = timerSecondsLeft,
+                            running = timerRunning,
+                            onStart = { timerSecondsLeft = it; timerRunning = true },
+                            onPause = { timerRunning = false },
+                            onReset = { timerRunning = false; timerSecondsLeft = 0 },
+                            onBack = { currentRoute = VetroAppRoute.HOME }
+                        )
+                        VetroAppRoute.NOTES -> NotesApp(onBack = { currentRoute = VetroAppRoute.HOME })
+                        VetroAppRoute.LOCK_SCREEN -> LockScreen(
+                            currentTime = currentTime,
+                            currentDate = currentDate,
+                            batteryPercent = batteryPercent,
+                            standByEnabled = standByEnabled,
+                            onUnlock = { currentRoute = VetroAppRoute.HOME }
+                        )
+                        VetroAppRoute.CONTROL_CENTER -> {
+                            showControlCenter = true
+                            currentRoute = VetroAppRoute.HOME
+                        }
                     }
                 }
             }
 
+            // Floating draggable Liquid Glass dock padded cleanly ABOVE Android's real navigation bar
             if (navIndex >= 0 && !showControlCenter) {
                 LiquidGlassTabBar(
                     tabs = navTabs,
@@ -242,11 +264,18 @@ fun VetroOSRoot(activity: Activity) {
                             else -> VetroAppRoute.SETTINGS
                         }
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 10.dp)
                 )
             }
 
-            AnimatedVisibility(visible = showControlCenter, enter = fadeIn(tween(200)) + scaleIn(initialScale = 1.04f), exit = fadeOut(tween(160)) + scaleOut(targetScale = 1.04f)) {
+            AnimatedVisibility(
+                visible = showControlCenter,
+                enter = fadeIn(tween(200)) + slideInVertically { -it / 5 } + scaleIn(initialScale = 1.04f, animationSpec = spring(dampingRatio = 0.72f)),
+                exit = fadeOut(tween(150)) + slideOutVertically { -it / 5 } + scaleOut(targetScale = 1.03f)
+            ) {
                 ControlCenterOverlay(
                     wifiEnabled = wifiEnabled,
                     bluetoothEnabled = bluetoothEnabled,
@@ -275,38 +304,25 @@ fun VetroOSRoot(activity: Activity) {
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 20.dp, end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(currentTime, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-
-                if (islandAlwaysOn || islandMode != IslandMode.IDLE) {
-                    DynamicIsland(
-                        mode = islandMode,
-                        expanded = islandExpanded,
-                        isPlaying = isPlaying,
-                        trackTitle = "Midnight Glass",
-                        artist = "Vetro Audio",
-                        timerSecondsLeft = timerSecondsLeft,
-                        batteryPercent = batteryPercent,
-                        notification = notification,
-                        onToggleExpand = { islandExpanded = !islandExpanded },
-                        onTogglePlay = { isPlaying = !isPlaying },
-                        onDismissNotification = { IslandBridge.clearBanner(); islandExpanded = false }
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.clickable { showControlCenter = !showControlCenter },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(Icons.Rounded.SignalCellularAlt, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Icon(Icons.Rounded.Wifi, null, tint = if (wifiEnabled) Color.White else Color(0x55FFFFFF), modifier = Modifier.size(16.dp))
-                    Icon(Icons.Rounded.BatteryStd, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                }
+            // ONLY the Dynamic Island — zero duplicate clock, zero duplicate battery, zero duplicate signal/Wi-Fi!
+            if (islandAlwaysOn || islandMode != IslandMode.IDLE) {
+                DynamicIsland(
+                    mode = islandMode,
+                    expanded = islandExpanded,
+                    isPlaying = isPlaying,
+                    trackTitle = "Midnight Glass",
+                    artist = "Vetro Audio",
+                    timerSecondsLeft = timerSecondsLeft,
+                    batteryPercent = batteryPercent,
+                    notification = notification,
+                    onToggleExpand = { islandExpanded = !islandExpanded },
+                    onTogglePlay = { isPlaying = !isPlaying },
+                    onDismissNotification = { IslandBridge.clearBanner(); islandExpanded = false },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 4.dp)
+                )
             }
         }
     }
