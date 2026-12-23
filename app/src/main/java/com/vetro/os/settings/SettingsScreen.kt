@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material.icons.rounded.ArrowBackIosNew
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -95,7 +96,8 @@ fun SettingsScreen(
     islandXOffsetDp: Float = 0f,
     onIslandXOffsetChange: (Float) -> Unit = {},
     islandYOffsetDp: Float = 0f,
-    onIslandYOffsetChange: (Float) -> Unit = {}
+    onIslandYOffsetChange: (Float) -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var airplaneOn by remember { mutableStateOf(false) }
@@ -110,7 +112,15 @@ fun SettingsScreen(
                 .padding(top = 56.dp, bottom = 112.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Settings", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.iosBounceClick { onBack() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Rounded.ArrowBackIosNew, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(16.dp))
+                Text("Home", color = VetroPalette.IosBlue, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            }
+            Text("Vetro Settings", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
 
             // Account card matching reference 1000300702.jpg
             OledCard {
@@ -134,7 +144,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("VetroOS 15.0 • MhIsland Engine", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("VetroOS 16.0 • Liquid Glass Dock", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
                             Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)

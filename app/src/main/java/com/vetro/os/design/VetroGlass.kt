@@ -299,25 +299,60 @@ object VetroWallpapers {
     )
 }
 
+object VetroMotion {
+    // Tuned to match Apple iOS 27 UISpringTimingParameters fluid feel
+    fun <T> fluid() = spring<T>(dampingRatio = 0.78f, stiffness = 360f)
+    fun <T> snappy() = spring<T>(dampingRatio = 0.62f, stiffness = 460f)
+    fun <T> pillMorph() = spring<T>(dampingRatio = 0.66f, stiffness = 320f)
+}
+
 fun <T> vetroSpring(
-    stiffness: Float = Spring.StiffnessMediumLow,
-    damping: Float = 0.68f
+    stiffness: Float = 360f,
+    damping: Float = 0.78f
 ) = spring<T>(dampingRatio = damping, stiffness = stiffness)
 
+/**
+ * iOS 27 Liquid Glass press & fluid rebound: scales smoothly with a subtle
+ * optical highlight sheen and light haptic feedback.
+ */
 fun Modifier.iosBounceClick(onClick: () -> Unit): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMedium),
-        label = "iosBounce"
+        targetValue = if (pressed) 0.90f else 1.0f,
+        animationSpec = if (pressed) spring(dampingRatio = 0.85f, stiffness = 700f)
+        else spring(dampingRatio = 0.56f, stiffness = 420f),
+        label = "iosGlassPressScale"
+    )
+    val sheenAlpha by animateFloatAsState(
+        targetValue = if (pressed) 0.16f else 0.0f,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        label = "iosGlassPressSheen"
     )
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+        .drawWithContent {
+            drawContent()
+            if (sheenAlpha > 0.005f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = sheenAlpha),
+                            Color.White.copy(alpha = sheenAlpha * 0.25f)
+                        )
+                    ),
+                    blendMode = BlendMode.Plus
+                )
+            }
+        }
+        .clickable(interactionSource = interaction, indication = null) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
 }
 
 @Composable
@@ -397,11 +432,23 @@ fun Modifier.liquidGlass(
                 ),
                 blendMode = BlendMode.Plus
             )
+            // Curved optical top specular gleam (iOS 27 Liquid Glass edge highlight)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f * rim),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = (h * 0.22f).coerceAtLeast(10f)
+                ),
+                blendMode = BlendMode.Plus
+            )
             drawLine(
-                color = style.creaseColor.copy(alpha = 0.34f),
+                color = style.creaseColor.copy(alpha = 0.38f),
                 start = Offset(0f, 1f),
                 end = Offset(w, 1f),
-                strokeWidth = 1f
+                strokeWidth = 1.2f
             )
         }
         // Crisp outer rim & fine side bevel

@@ -132,7 +132,7 @@ fun VetroOSRoot(activity: Activity) {
     var islandXOffsetDp by remember { mutableFloatStateOf(0f) }
     var islandYOffsetDp by remember { mutableFloatStateOf(0f) }
 
-    var isPlaying by remember { mutableStateOf(true) }
+    var isPlaying by remember { mutableStateOf(false) }
     var islandExpanded by remember { mutableStateOf(false) }
     var timerSecondsLeft by remember { mutableIntStateOf(0) }
     var timerRunning by remember { mutableStateOf(false) }
@@ -172,7 +172,7 @@ fun VetroOSRoot(activity: Activity) {
         notification != null -> IslandMode.NOTIFICATION
         timerRunning && timerSecondsLeft > 0 -> IslandMode.TIMER
         isCharging -> IslandMode.CHARGING
-        activeMedia != null || isPlaying -> IslandMode.MEDIA
+        activeMedia != null -> IslandMode.MEDIA
         else -> IslandMode.IDLE
     }
 
@@ -261,7 +261,8 @@ fun VetroOSRoot(activity: Activity) {
                             islandXOffsetDp = islandXOffsetDp,
                             onIslandXOffsetChange = { islandXOffsetDp = it },
                             islandYOffsetDp = islandYOffsetDp,
-                            onIslandYOffsetChange = { islandYOffsetDp = it }
+                            onIslandYOffsetChange = { islandYOffsetDp = it },
+                            onBack = { currentRoute = VetroAppRoute.HOME }
                         )
                         VetroAppRoute.CALCULATOR -> CalculatorApp(onBack = { currentRoute = VetroAppRoute.HOME })
                         VetroAppRoute.TIMER -> TimerApp(
@@ -290,8 +291,8 @@ fun VetroOSRoot(activity: Activity) {
                 }
             }
 
-            // Floating draggable Liquid Glass dock padded cleanly ABOVE Android's real navigation bar
-            if (navIndex >= 0 && !showControlCenter && !spotlightOpen) {
+            // Bottom tab bar removed on Home — real iOS App Dock lives in HomeScreen.kt!
+            if (false && navIndex >= 0 && !showControlCenter && !spotlightOpen) {
                 LiquidGlassTabBar(
                     tabs = navTabs,
                     selectedIndex = navIndex,

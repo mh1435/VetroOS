@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbSunny
@@ -108,7 +109,7 @@ data class VetroAppItem(
 )
 
 val coreVetroApps = listOf(
-    VetroAppItem("Settings", Icons.Rounded.Settings, Color(0xFF8E8E93), "System", VetroAppRoute.SETTINGS),
+    VetroAppItem("Vetro Settings", Icons.Rounded.AutoAwesome, Color(0xFF0091FF), "System", VetroAppRoute.SETTINGS),
     VetroAppItem("Control", Icons.Rounded.Tune, Color(0xFF007AFF), "System", VetroAppRoute.CONTROL_CENTER),
     VetroAppItem("Lock", Icons.Rounded.Lock, Color(0xFF5856D6), "System", VetroAppRoute.LOCK_SCREEN),
     VetroAppItem("Calculator", Icons.Rounded.Calculate, Color(0xFFFF9500), "Utilities", VetroAppRoute.CALCULATOR),
@@ -246,6 +247,7 @@ fun HomeScreen(
 
             Row(
                 modifier = Modifier
+                    .padding(bottom = 10.dp)
                     .liquidGlass(RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL)
                     .iosBounceClick { showSpotlight = true }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -254,6 +256,60 @@ fun HomeScreen(
             ) {
                 Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(13.dp))
                 Text(if (pagerState.currentPage == 0) "Search" else "App Library", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+
+            // Real iOS 27 Liquid Glass App Dock (4 real apps, no tab bar buttons!)
+            val dockApps = remember(deviceApps) {
+                val preferredKeywords = listOf("phone", "dialer", "messages", "sms", "chrome", "browser", "camera")
+                val picked = mutableListOf<DeviceAppInfo>()
+                for (kw in preferredKeywords) {
+                    val match = deviceApps.firstOrNull { app ->
+                        app !in picked && (app.label.lowercase().contains(kw) || app.packageName.lowercase().contains(kw))
+                    }
+                    if (match != null) picked.add(match)
+                    if (picked.size == 4) break
+                }
+                if (picked.size < 4) {
+                    deviceApps.filter { it !in picked }.take(4 - picked.size).forEach { picked.add(it) }
+                }
+                picked
+            }
+
+            GlassSurface(
+                shape = RoundedCornerShape(32.dp),
+                style = GlassComponentStyle.DOCK,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    dockApps.forEach { app ->
+                        RealAppSquircle(
+                            app = app,
+                            useCustomIconPack = useCustomIconPack,
+                            jiggle = jiggleMode,
+                            onClick = { launchDeviceApp(context, app.packageName, hostView) },
+                            onLongClick = { jiggleMode = true }
+                        )
+                    }
+                    if (dockApps.isEmpty()) {
+                        AppSquircle(
+                            label = "Vetro",
+                            icon = Icons.Rounded.AutoAwesome,
+                            bgColor = Color(0xFF0091FF),
+                            iconTint = Color.White,
+                            jiggle = jiggleMode,
+                            onClick = { onOpenRoute(VetroAppRoute.SETTINGS) },
+                            onLongClick = { jiggleMode = true }
+                        )
+                    }
+                }
             }
         }
 
@@ -301,7 +357,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 15.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 16.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(26.dp))
