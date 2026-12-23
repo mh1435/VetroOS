@@ -7,6 +7,10 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.provider.Settings
 import com.vetro.os.design.GlassComponentStyle
+import com.vetro.os.island.IslandMedia
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
@@ -136,6 +140,7 @@ fun ControlCenterOverlay(
     isPlaying: Boolean,
     trackTitle: String,
     artist: String = "Now Playing",
+    activeMedia: IslandMedia? = null,
     onToggleWifi: () -> Unit,
     onToggleBluetooth: () -> Unit,
     onToggleAirplane: () -> Unit,
@@ -235,10 +240,15 @@ fun ControlCenterOverlay(
                                 .fillMaxWidth()
                                 .height(250.dp)
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0xFF3A3A3C)),
+                                .background(Color(0xFF2C2C2E)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.MusicNote, null, tint = Color(0x66FFFFFF), modifier = Modifier.size(72.dp))
+                            val bmp = activeMedia?.albumArt
+                            if (bmp != null) {
+                                Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Icon(Icons.Rounded.MusicNote, null, tint = Color(0x66FFFFFF), modifier = Modifier.size(72.dp))
+                            }
                         }
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -250,8 +260,8 @@ fun ControlCenterOverlay(
                         }
 
                         Slider(
-                            value = mediaProgress,
-                            onValueChange = { mediaProgress = it },
+                            value = if (activeMedia != null && activeMedia.durationMs > 0L) (activeMedia.positionMs.toFloat() / activeMedia.durationMs).coerceIn(0f, 1f) else mediaProgress,
+                            onValueChange = { f -> if (activeMedia != null && activeMedia.durationMs > 0L) activeMedia.onSeekTo?.invoke((f * activeMedia.durationMs).toLong()) else mediaProgress = f },
                             colors = SliderDefaults.colors(
                                 thumbColor = Color.White,
                                 activeTrackColor = Color.White,

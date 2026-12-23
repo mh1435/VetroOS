@@ -129,6 +129,8 @@ fun VetroOSRoot(activity: Activity) {
     var volume by remember { mutableFloatStateOf(0.6f) }
     var standByEnabled by remember { mutableStateOf(true) }
     var islandAlwaysOn by remember { mutableStateOf(false) }
+    var islandXOffsetDp by remember { mutableFloatStateOf(0f) }
+    var islandYOffsetDp by remember { mutableFloatStateOf(0f) }
 
     var isPlaying by remember { mutableStateOf(true) }
     var islandExpanded by remember { mutableStateOf(false) }
@@ -136,6 +138,7 @@ fun VetroOSRoot(activity: Activity) {
     var timerRunning by remember { mutableStateOf(false) }
 
     val notification by IslandBridge.latestNotification.collectAsState()
+    val activeMedia by IslandBridge.activeMedia.collectAsState()
     val inbox by IslandBridge.inbox.collectAsState()
 
     var currentTime by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
@@ -169,7 +172,7 @@ fun VetroOSRoot(activity: Activity) {
         notification != null -> IslandMode.NOTIFICATION
         timerRunning && timerSecondsLeft > 0 -> IslandMode.TIMER
         isCharging -> IslandMode.CHARGING
-        isPlaying -> IslandMode.MEDIA
+        activeMedia != null || isPlaying -> IslandMode.MEDIA
         else -> IslandMode.IDLE
     }
 
@@ -254,7 +257,11 @@ fun VetroOSRoot(activity: Activity) {
                             standByEnabled = standByEnabled,
                             onToggleStandBy = { standByEnabled = it },
                             islandAlwaysOn = islandAlwaysOn,
-                            onToggleIslandAlwaysOn = { islandAlwaysOn = it }
+                            onToggleIslandAlwaysOn = { islandAlwaysOn = it },
+                            islandXOffsetDp = islandXOffsetDp,
+                            onIslandXOffsetChange = { islandXOffsetDp = it },
+                            islandYOffsetDp = islandYOffsetDp,
+                            onIslandYOffsetChange = { islandYOffsetDp = it }
                         )
                         VetroAppRoute.CALCULATOR -> CalculatorApp(onBack = { currentRoute = VetroAppRoute.HOME })
                         VetroAppRoute.TIMER -> TimerApp(
@@ -319,8 +326,9 @@ fun VetroOSRoot(activity: Activity) {
                     brightness = brightness,
                     volume = volume,
                     isPlaying = isPlaying,
-                    trackTitle = notification?.title ?: "Not Playing",
-                    artist = notification?.text ?: "Tap to control media",
+                    trackTitle = activeMedia?.title ?: notification?.title ?: "Not Playing",
+                    artist = activeMedia?.artist ?: notification?.text ?: "Tap to control media",
+                    activeMedia = activeMedia,
                     onToggleWifi = { wifiEnabled = !wifiEnabled },
                     onToggleBluetooth = { bluetoothEnabled = !bluetoothEnabled },
                     onToggleAirplane = { airplaneEnabled = !airplaneEnabled },
@@ -360,6 +368,9 @@ fun VetroOSRoot(activity: Activity) {
                     timerSecondsLeft = timerSecondsLeft,
                     batteryPercent = batteryPercent,
                     notification = notification,
+                    activeMedia = activeMedia,
+                    xOffsetDp = islandXOffsetDp,
+                    yOffsetDp = islandYOffsetDp,
                     onToggleExpand = { islandExpanded = !islandExpanded },
                     onTogglePlay = { isPlaying = !isPlaying },
                     onDismissNotification = { IslandBridge.clearBanner(); islandExpanded = false },

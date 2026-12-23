@@ -1,5 +1,8 @@
 package com.vetro.os.island
 
+import android.app.PendingIntent
+import android.graphics.Bitmap
+import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
@@ -14,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +45,9 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,39 +55,95 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vetro.os.design.AppleIos27GlassTokens
 import com.vetro.os.controlcenter.dispatchRealMediaKey
-import androidx.compose.ui.platform.LocalContext
-import android.view.KeyEvent
+import com.vetro.os.design.AppleIos27GlassTokens
 import com.vetro.os.design.VetroPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.roundToInt
+
+data class IslandAction(
+    val label: String,
+    val intent: PendingIntent?
+)
 
 data class IslandNotification(
     val id: Long,
     val title: String,
     val text: String,
     val packageName: String,
-    val timeLabel: String
+    val timeLabel: String,
+    val icon: Bitmap? = null,
+    val progress: Int = -1,
+    val maxProgress: Int = 100,
+    val contentIntent: PendingIntent? = null,
+    val actions: List<IslandAction> = emptyList()
+)
+
+data class IslandMedia(
+    val id: String,
+    val packageName: String,
+    val title: String,
+    val artist: String,
+    val albumArt: Bitmap? = null,
+    val isPlaying: Boolean = true,
+    val durationMs: Long = 0L,
+    val positionMs: Long = 0L,
+    val contentIntent: PendingIntent? = null,
+    val onPlayPause: (() -> Unit)? = null,
+    val onNext: (() -> Unit)? = null,
+    val onPrevious: (() -> Unit)? = null,
+    val onSeekTo: ((Long) -> Unit)? = null
 )
 
 object IslandBridge {
     private val _latestNotification = MutableStateFlow<IslandNotification?>(null)
     val latestNotification: StateFlow<IslandNotification?> = _latestNotification
 
+    private val _activeMedia = MutableStateFlow<IslandMedia?>(null)
+    val activeMedia: StateFlow<IslandMedia?> = _activeMedia
+
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 14.0", "Blur bug fixed, real media keys & 10+ real Android settings wired.", "com.vetro.os", "now")
+            IslandNotification(1L, "VetroOS 15.0", "MhIsland MediaSession engine, album art & cutout sliders active.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox
 
-    fun postNotification(title: String, text: String, packageName: String) {
-        val item = IslandNotification(System.currentTimeMillis(), title, text, packageName, "now")
+    fun setMedia(media: IslandMedia?) {
+        _activeMedia.value = media
+    }
+
+    fun postNotification(
+        title: String,
+        text: String,
+        packageName: String,
+        icon: Bitmap? = null,
+        progress: Int = -1,
+        maxProgress: Int = 100,
+        contentIntent: PendingIntent? = null,
+        actions: List<IslandAction> = emptyList()
+    ) {
+        val item = IslandNotification(
+            id = System.currentTimeMillis(),
+            title = title,
+            text = text,
+            packageName = packageName,
+            timeLabel = "now",
+            icon = icon,
+            progress = progress,
+            maxProgress = maxProgress,
+            contentIntent = contentIntent,
+            actions = actions
+        )
         _latestNotification.value = item
         _inbox.value = (listOf(item) + _inbox.value).take(20)
     }
@@ -110,6 +174,9 @@ fun DynamicIsland(
     timerSecondsLeft: Int,
     batteryPercent: Int,
     notification: IslandNotification?,
+    activeMedia: IslandMedia? = null,
+    xOffsetDp: Float = 0f,
+    yOffsetDp: Float = 0f,
     onToggleExpand: () -> Unit,
     onTogglePlay: () -> Unit,
     onDismissNotification: () -> Unit,
@@ -117,10 +184,15 @@ fun DynamicIsland(
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(if (expanded) AppleIos27GlassTokens.DynamicIslandCornerRadius else 999.dp)
+    val effectiveArt = activeMedia?.albumArt ?: notification?.icon
+    val effectivePlaying = activeMedia?.isPlaying ?: isPlaying
+    val effectiveTitle = activeMedia?.title ?: trackTitle
+    val effectiveArtist = activeMedia?.artist ?: artist
 
     Box(
         modifier = modifier
-            .animateContentSize(animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow))
+            .offset { IntOffset(xOffsetDp.roundToInt(), yOffsetDp.roundToInt()) }
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow))
             .clip(shape)
             .background(Color(0xFF0A0A0C))
             .border(width = 0.85.dp, color = AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.34f), shape = shape)
@@ -130,7 +202,7 @@ fun DynamicIsland(
         AnimatedContent(
             targetState = Pair(mode, expanded),
             transitionSpec = {
-                (fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.65f))) togetherWith fadeOut(tween(120))
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.68f))) togetherWith fadeOut(tween(120))
             },
             label = "islandMorph"
         ) { (activeMode, isExp) ->
@@ -141,10 +213,19 @@ fun DynamicIsland(
                         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF11151C)))
                     }
                     IslandMode.MEDIA -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(modifier = Modifier.size(19.dp).clip(CircleShape).background(VetroPalette.IosPink), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                        if (effectiveArt != null) {
+                            Image(
+                                bitmap = effectiveArt.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(20.dp).clip(RoundedCornerShape(6.dp))
+                            )
+                        } else {
+                            Box(modifier = Modifier.size(19.dp).clip(CircleShape).background(VetroPalette.IosPink), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                            }
                         }
-                        MiniWaveform(active = isPlaying)
+                        MiniWaveform(active = effectivePlaying)
                     }
                     IslandMode.TIMER -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Rounded.Timer, null, tint = VetroPalette.IosOrange, modifier = Modifier.size(15.dp))
@@ -155,45 +236,69 @@ fun DynamicIsland(
                         Text("$batteryPercent%", color = VetroPalette.IosGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     IslandMode.NOTIFICATION -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Notifications, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(14.dp))
+                        if (notification?.icon != null) {
+                            Image(
+                                bitmap = notification.icon.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(18.dp).clip(CircleShape)
+                            )
+                        } else {
+                            Icon(Icons.Rounded.Notifications, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(14.dp))
+                        }
                         Text(notification?.title ?: "Alert", color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             } else {
-                Column(modifier = Modifier.fillMaxWidth(0.90f)) {
+                Column(modifier = Modifier.fillMaxWidth(0.92f)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(
-                                    when (activeMode) {
-                                        IslandMode.TIMER -> VetroPalette.IosOrange
-                                        IslandMode.CHARGING -> VetroPalette.IosGreen
-                                        IslandMode.NOTIFICATION -> VetroPalette.IosBlue
-                                        else -> VetroPalette.IosPink
-                                    }
-                                ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = when (activeMode) {
-                                        IslandMode.TIMER -> Icons.Rounded.Timer
-                                        IslandMode.CHARGING -> Icons.Rounded.BatteryChargingFull
-                                        IslandMode.NOTIFICATION -> Icons.Rounded.Notifications
-                                        else -> Icons.Rounded.GraphicEq
-                                    },
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f).clickable {
+                                val pi = if (activeMode == IslandMode.MEDIA) activeMedia?.contentIntent else notification?.contentIntent
+                                runCatching { pi?.send() }
+                            }
+                        ) {
+                            if (effectiveArt != null && (activeMode == IslandMode.MEDIA || activeMode == IslandMode.NOTIFICATION)) {
+                                Image(
+                                    bitmap = effectiveArt.asImageBitmap(),
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                                 )
+                            } else {
+                                Box(
+                                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(
+                                        when (activeMode) {
+                                            IslandMode.TIMER -> VetroPalette.IosOrange
+                                            IslandMode.CHARGING -> VetroPalette.IosGreen
+                                            IslandMode.NOTIFICATION -> VetroPalette.IosBlue
+                                            else -> VetroPalette.IosPink
+                                        }
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = when (activeMode) {
+                                            IslandMode.TIMER -> Icons.Rounded.Timer
+                                            IslandMode.CHARGING -> Icons.Rounded.BatteryChargingFull
+                                            IslandMode.NOTIFICATION -> Icons.Rounded.Notifications
+                                            else -> Icons.Rounded.GraphicEq
+                                        },
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = when (activeMode) {
                                         IslandMode.TIMER -> "Timer Running"
                                         IslandMode.CHARGING -> "Charging"
                                         IslandMode.NOTIFICATION -> notification?.title ?: "Notification"
-                                        else -> trackTitle
+                                        else -> effectiveTitle
                                     },
                                     color = Color.White,
                                     fontSize = 14.sp,
@@ -206,7 +311,7 @@ fun DynamicIsland(
                                         IslandMode.TIMER -> "${formatTimer(timerSecondsLeft)} remaining"
                                         IslandMode.CHARGING -> "$batteryPercent%"
                                         IslandMode.NOTIFICATION -> notification?.text ?: "Tap Clear to dismiss"
-                                        else -> artist
+                                        else -> effectiveArtist
                                     },
                                     color = VetroPalette.LabelSecondary,
                                     fontSize = 12.sp,
@@ -216,21 +321,78 @@ fun DynamicIsland(
                             }
                         }
                         if (activeMode == IslandMode.MEDIA || activeMode == IslandMode.IDLE) {
-                            MiniWaveform(active = isPlaying)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            MiniWaveform(active = effectivePlaying)
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Download/transfer progress bar for notifications
+                    if (activeMode == IslandMode.NOTIFICATION && notification != null && notification.progress >= 0 && notification.maxProgress > 0) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { (notification.progress.toFloat() / notification.maxProgress).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                            color = VetroPalette.IosBlue,
+                            trackColor = Color(0x33FFFFFF)
+                        )
+                    }
+
+                    // Real seek bar for active MediaSession
+                    if (activeMode == IslandMode.MEDIA && activeMedia != null && activeMedia.durationMs > 0L) {
+                        val frac = (activeMedia.positionMs.toFloat() / activeMedia.durationMs).coerceIn(0f, 1f)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Slider(
+                            value = frac,
+                            onValueChange = { f -> activeMedia.onSeekTo?.invoke((f * activeMedia.durationMs).toLong()) },
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color(0x38FFFFFF)
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
                     if (activeMode == IslandMode.NOTIFICATION) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Box(modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x33FFFFFF)).clickable { onDismissNotification() }.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                            notification?.actions?.forEach { action ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0x28FFFFFF))
+                                        .clickable { runCatching { action.intent?.send() } }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(action.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0x33FFFFFF))
+                                    .clickable { onDismissNotification() }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
                                 Text("Clear", color = Color.White, fontSize = 12.sp)
                             }
                         }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            IconButton(onClick = { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }) { Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White) }
-                            IconButton(onClick = { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); onTogglePlay() }) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
-                            IconButton(onClick = { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) }) { Icon(Icons.Rounded.SkipNext, null, tint = Color.White) }
+                            IconButton(onClick = {
+                                if (activeMedia?.onPrevious != null) activeMedia.onPrevious.invoke()
+                                else dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                            }) { Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White) }
+                            IconButton(onClick = {
+                                if (activeMedia?.onPlayPause != null) activeMedia.onPlayPause.invoke()
+                                else {
+                                    dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                                    onTogglePlay()
+                                }
+                            }) { Icon(if (effectivePlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+                            IconButton(onClick = {
+                                if (activeMedia?.onNext != null) activeMedia.onNext.invoke()
+                                else dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+                            }) { Icon(Icons.Rounded.SkipNext, null, tint = Color.White) }
                         }
                     }
                 }

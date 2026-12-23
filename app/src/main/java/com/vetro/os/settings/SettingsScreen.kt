@@ -91,7 +91,11 @@ fun SettingsScreen(
     standByEnabled: Boolean,
     onToggleStandBy: (Boolean) -> Unit,
     islandAlwaysOn: Boolean,
-    onToggleIslandAlwaysOn: (Boolean) -> Unit
+    onToggleIslandAlwaysOn: (Boolean) -> Unit,
+    islandXOffsetDp: Float = 0f,
+    onIslandXOffsetChange: (Float) -> Unit = {},
+    islandYOffsetDp: Float = 0f,
+    onIslandYOffsetChange: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
     var airplaneOn by remember { mutableStateOf(false) }
@@ -130,7 +134,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("VetroOS 14.0 • iOS 27 Glass", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("VetroOS 15.0 • MhIsland Engine", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
                             Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -188,6 +192,23 @@ fun SettingsScreen(
                     OledToggleRow(Icons.Rounded.AutoAwesome, VetroPalette.IosPurple, "Always Show Dynamic Island", islandAlwaysOn, onToggleIslandAlwaysOn)
                     RowDivider()
                     OledToggleRow(Icons.Rounded.Nightlight, VetroPalette.IosOrange, "StandBy Night Clock", standByEnabled, onToggleStandBy)
+                    RowDivider()
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text("Camera Cutout X Offset: ${islandXOffsetDp.toInt()} dp", color = Color(0xCCFFFFFF), fontSize = 13.sp)
+                        Slider(
+                            value = islandXOffsetDp,
+                            onValueChange = onIslandXOffsetChange,
+                            valueRange = -40f..40f,
+                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = VetroPalette.IosBlue, inactiveTrackColor = Color(0x33FFFFFF))
+                        )
+                        Text("Camera Cutout Y Offset: ${islandYOffsetDp.toInt()} dp", color = Color(0xCCFFFFFF), fontSize = 13.sp)
+                        Slider(
+                            value = islandYOffsetDp,
+                            onValueChange = onIslandYOffsetChange,
+                            valueRange = -20f..30f,
+                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = VetroPalette.IosBlue, inactiveTrackColor = Color(0x33FFFFFF))
+                        )
+                    }
                 }
             }
 
