@@ -62,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vetro.os.design.GlassComponentStyle
+import com.vetro.os.design.GlassSurface
 import com.vetro.os.design.IconGlassStyle
 import com.vetro.os.design.IosIconSquircle
 import com.vetro.os.design.LiquidGlassConfig
@@ -102,23 +104,29 @@ fun SettingsScreen(
     val context = LocalContext.current
     var airplaneOn by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xB806070B))) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 56.dp, bottom = 112.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 18.dp, bottom = 28.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.iosBounceClick { onBack() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            GlassSurface(
+                shape = RoundedCornerShape(999.dp),
+                style = GlassComponentStyle.CLEAR,
+                modifier = Modifier.iosBounceClick { onBack() }
             ) {
-                Icon(Icons.Rounded.ArrowBackIosNew, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(16.dp))
-                Text("Home", color = VetroPalette.IosBlue, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(Icons.Rounded.ArrowBackIosNew, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(14.dp))
+                    Text("Home", color = VetroPalette.IosBlue, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
             }
             Text("Vetro Settings", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
 
@@ -144,7 +152,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("VetroOS 18.0 • Daily Driver", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("VetroOS 19.0 • Daily Driver", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
                             Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -357,7 +365,7 @@ fun SettingsScreen(
             }
 
             OledCard {
-                OledNavRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v10.0.0") {}
+                OledNavRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v19.0.0") {}
             }
         }
 
@@ -368,11 +376,10 @@ fun SettingsScreen(
 
 @Composable
 private fun OledCard(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF1C1C1E))
+    GlassSurface(
+        shape = RoundedCornerShape(22.dp),
+        style = GlassComponentStyle.REGULAR_MEDIUM,
+        modifier = Modifier.fillMaxWidth()
     ) {
         content()
     }
@@ -386,7 +393,7 @@ private fun RowDivider() {
 @Composable
 private fun OledNavRow(icon: ImageVector, iconBg: Color, title: String, trailingText: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().iosBounceClick { onClick() }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

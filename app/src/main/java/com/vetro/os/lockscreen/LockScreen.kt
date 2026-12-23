@@ -474,11 +474,11 @@ fun LockScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(top = 56.dp, start = 24.dp, end = 24.dp)
+                            .padding(top = 28.dp, start = 24.dp, end = 24.dp)
                     ) {
                         Text(currentDate, color = Color(0xEBFFFFFF), fontSize = 18.sp, fontWeight = FontWeight.Medium)
                         Spacer(modifier = Modifier.height(10.dp))
-                        GlassLockClock(time = currentTime, styleIndex = clockStyle, scaleYFactor = 1.66f, fontSizeSp = 92f)
+                        GlassLockClock(time = currentTime, styleIndex = clockStyle, scaleYFactor = 1.20f, fontSizeSp = 84f)
                     }
 
                     // Layer 3: REAL ML Kit foreground character cutout ON TOP of the Liquid Glass clock!
@@ -531,26 +531,27 @@ fun LockScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
+                            GlassSurface(
+                                shape = CircleShape,
+                                darkBase = !torchOn,
+                                style = GlassComponentStyle.CLEAR,
                                 modifier = Modifier
                                     .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(if (torchOn) Color.White else Color(0x45000000))
-                                    .border(0.9.dp, Color(0x55FFFFFF), CircleShape)
                                     .iosBounceClick {
                                         if (standByEnabled) mode = LockMode.STANDBY
                                         else {
                                             torchOn = !torchOn
                                             toggleRealTorch(context, torchOn)
                                         }
-                                    },
-                                contentAlignment = Alignment.Center
+                                    }
                             ) {
-                                Icon(
-                                    if (standByEnabled) Icons.Rounded.Nightlight else Icons.Rounded.FlashlightOn,
-                                    null,
-                                    tint = if (torchOn) Color.Black else Color.White
-                                )
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        if (standByEnabled) Icons.Rounded.Nightlight else Icons.Rounded.FlashlightOn,
+                                        null,
+                                        tint = if (torchOn) Color.Black else Color.White
+                                    )
+                                }
                             }
 
                             GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { onUnlock() }) {
@@ -564,20 +565,28 @@ fun LockScreen(
                                 }
                             }
 
-                            Box(
+                            GlassSurface(
+                                shape = CircleShape,
+                                style = GlassComponentStyle.CLEAR,
                                 modifier = Modifier
                                     .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0x45000000))
-                                    .border(0.9.dp, Color(0x55FFFFFF), CircleShape)
                                     .iosBounceClick {
                                         runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA")) }
-                                    },
-                                contentAlignment = Alignment.Center
+                                    }
                             ) {
-                                Icon(Icons.Rounded.CameraAlt, null, tint = Color.White)
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.CameraAlt, null, tint = Color.White)
+                                }
                             }
                         }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(116.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0x99FFFFFF))
+                        )
                     }
                 }
             }
@@ -653,16 +662,16 @@ private fun GlassLockClock(time: String, styleIndex: Int, scaleYFactor: Float, f
 @Composable
 private fun EditShortcutCircle(icon: ImageVector, onClick: () -> Unit) {
     Box(contentAlignment = Alignment.TopEnd) {
-        Box(
+        GlassSurface(
+            shape = CircleShape,
+            style = GlassComponentStyle.CLEAR,
             modifier = Modifier
                 .size(56.dp)
-                .clip(CircleShape)
-                .background(Color(0x45000000))
-                .border(1.dp, Color(0x70FFFFFF), CircleShape)
-                .iosBounceClick(onClick),
-            contentAlignment = Alignment.Center
+                .iosBounceClick(onClick)
         ) {
-            Icon(icon, null, tint = Color.White)
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White)
+            }
         }
         Box(
             modifier = Modifier

@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,10 +56,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -113,7 +117,7 @@ object IslandBridge {
 
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 18.0", "Async startup, GPU-fast Liquid Glass & crisp 16dp grid polish.", "com.vetro.os", "now")
+            IslandNotification(1L, "VetroOS 19.0", "Async startup, GPU-fast Liquid Glass & crisp 16dp grid polish.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox
@@ -180,24 +184,49 @@ fun DynamicIsland(
     onToggleExpand: () -> Unit,
     onTogglePlay: () -> Unit,
     onDismissNotification: () -> Unit,
+    onQuickAction: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val shape = RoundedCornerShape(if (expanded) AppleIos27GlassTokens.DynamicIslandCornerRadius else 999.dp)
     val effectiveArt = activeMedia?.albumArt ?: notification?.icon
     val effectivePlaying = activeMedia?.isPlaying ?: isPlaying
     val effectiveTitle = activeMedia?.title ?: trackTitle
     val effectiveArtist = activeMedia?.artist ?: artist
+    val xPx = with(density) { xOffsetDp.dp.roundToPx() }
+    val yPx = with(density) { yOffsetDp.dp.roundToPx() }
 
     Box(
         modifier = modifier
-            .offset { IntOffset(xOffsetDp.roundToInt(), yOffsetDp.roundToInt()) }
-            .animateContentSize(animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow))
+            .offset { IntOffset(xPx, yPx) }
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f))
+            .then(
+                if (expanded) Modifier
+                else Modifier
+                    .widthIn(min = if (mode == IslandMode.IDLE) 136.dp else 172.dp)
+                    .heightIn(min = 34.dp)
+            )
             .clip(shape)
-            .background(Color(0xFF0A0A0C))
-            .border(width = 0.85.dp, color = AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.34f), shape = shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF050507), Color(0xFF121216))
+                )
+            )
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.42f),
+                        AppleIos27GlassTokens.SideEdgeGlow.copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.28f)
+                    )
+                ),
+                shape = shape
+            )
             .clickable { onToggleExpand() }
-            .padding(horizontal = if (expanded) AppleIos27GlassTokens.LiveActivityLockMargin else 12.dp, vertical = if (expanded) 12.dp else 6.dp)
+            .padding(horizontal = if (expanded) AppleIos27GlassTokens.LiveActivityLockMargin else 14.dp, vertical = if (expanded) 12.dp else 7.dp),
+        contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
             targetState = Pair(mode, expanded),
@@ -208,9 +237,11 @@ fun DynamicIsland(
         ) { (activeMode, isExp) ->
             if (!isExp) {
                 when (activeMode) {
-                    IslandMode.IDLE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF1E222B)))
-                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF11151C)))
+                    IslandMode.IDLE -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color(0xFF191D26)), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(Color(0xFF2B4168)))
+                        }
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF13161E)))
                     }
                     IslandMode.MEDIA -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (effectiveArt != null) {
@@ -376,6 +407,22 @@ fun DynamicIsland(
                                 Text("Clear", color = Color.White, fontSize = 12.sp)
                             }
                         }
+                    } else if (activeMode == IslandMode.IDLE && onQuickAction != null) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Control" to "control", "Settings" to "settings", "Lock" to "lock").forEach { (label, key) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0x2EFFFFFF))
+                                        .clickable { onQuickAction(key) }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             IconButton(onClick = {
@@ -403,6 +450,15 @@ fun DynamicIsland(
 
 @Composable
 private fun MiniWaveform(active: Boolean) {
+    // Only allocate infinite animation frames when audio is actually playing!
+    if (!active) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(3) {
+                Box(modifier = Modifier.width(2.5.dp).height(4.dp).clip(RoundedCornerShape(999.dp)).background(VetroPalette.IosPink.copy(alpha = 0.72f)))
+            }
+        }
+        return
+    }
     val transition = rememberInfiniteTransition(label = "wave")
     val bar1 by transition.animateFloat(0.32f, 1f, infiniteRepeatable(tween(400, easing = LinearEasing), RepeatMode.Reverse), label = "b1")
     val bar2 by transition.animateFloat(0.95f, 0.28f, infiniteRepeatable(tween(320, easing = LinearEasing), RepeatMode.Reverse), label = "b2")
@@ -410,7 +466,7 @@ private fun MiniWaveform(active: Boolean) {
 
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         listOf(bar1, bar2, bar3).forEach { fraction ->
-            Box(modifier = Modifier.width(2.5.dp).height(if (active) (13 * fraction).dp else 4.dp).clip(RoundedCornerShape(999.dp)).background(VetroPalette.IosPink))
+            Box(modifier = Modifier.width(2.5.dp).height((13 * fraction).dp).clip(RoundedCornerShape(999.dp)).background(VetroPalette.IosPink))
         }
     }
 }

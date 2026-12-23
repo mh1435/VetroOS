@@ -74,6 +74,7 @@ import com.vetro.os.launcher.discoverIconPacks
 import com.vetro.os.launcher.loadDeviceApps
 import com.vetro.os.lockscreen.LockScreen
 import com.vetro.os.settings.SettingsScreen
+import com.vetro.os.settings.VetroPrefs
 import com.vetro.os.workspace.MultitaskWorkspace
 import com.vetro.os.workspace.NotificationsWorkspace
 import kotlinx.coroutines.delay
@@ -119,11 +120,11 @@ fun VetroOSRoot(activity: Activity) {
         }
     }
 
-    var glassConfig by remember { mutableStateOf(LiquidGlassConfig()) }
+    var glassConfig by remember { mutableStateOf(VetroPrefs.loadGlassConfig(context)) }
     var currentRoute by remember { mutableStateOf(VetroAppRoute.HOME) }
     var showControlCenter by remember { mutableStateOf(false) }
     var spotlightOpen by remember { mutableStateOf(false) }
-    var selectedWallpaperIndex by remember { mutableIntStateOf(0) }
+    var selectedWallpaperIndex by remember { mutableIntStateOf(VetroPrefs.loadWallpaperIndex(context)) }
 
     var wifiEnabled by remember { mutableStateOf(true) }
     var bluetoothEnabled by remember { mutableStateOf(true) }
@@ -134,10 +135,10 @@ fun VetroOSRoot(activity: Activity) {
     var rotationLocked by remember { mutableStateOf(false) }
     var brightness by remember { mutableFloatStateOf(0.8f) }
     var volume by remember { mutableFloatStateOf(0.6f) }
-    var standByEnabled by remember { mutableStateOf(true) }
-    var islandAlwaysOn by remember { mutableStateOf(false) }
-    var islandXOffsetDp by remember { mutableFloatStateOf(0f) }
-    var islandYOffsetDp by remember { mutableFloatStateOf(0f) }
+    var standByEnabled by remember { mutableStateOf(VetroPrefs.loadStandBy(context)) }
+    var islandAlwaysOn by remember { mutableStateOf(VetroPrefs.loadIslandAlwaysOn(context)) }
+    var islandXOffsetDp by remember { mutableFloatStateOf(VetroPrefs.loadIslandX(context)) }
+    var islandYOffsetDp by remember { mutableFloatStateOf(VetroPrefs.loadIslandY(context)) }
 
     var isPlaying by remember { mutableStateOf(false) }
     var islandExpanded by remember { mutableStateOf(false) }
@@ -152,6 +153,13 @@ fun VetroOSRoot(activity: Activity) {
     var currentDate by remember { mutableStateOf(SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())) }
     var batteryPercent by remember { mutableIntStateOf(88) }
     var isCharging by remember { mutableStateOf(false) }
+
+    LaunchedEffect(glassConfig) { VetroPrefs.saveGlassConfig(context, glassConfig) }
+    LaunchedEffect(selectedWallpaperIndex) { VetroPrefs.saveWallpaperIndex(context, selectedWallpaperIndex) }
+    LaunchedEffect(standByEnabled) { VetroPrefs.saveStandBy(context, standByEnabled) }
+    LaunchedEffect(islandAlwaysOn) { VetroPrefs.saveIslandAlwaysOn(context, islandAlwaysOn) }
+    LaunchedEffect(islandXOffsetDp) { VetroPrefs.saveIslandX(context, islandXOffsetDp) }
+    LaunchedEffect(islandYOffsetDp) { VetroPrefs.saveIslandY(context, islandYOffsetDp) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -217,7 +225,7 @@ fun VetroOSRoot(activity: Activity) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(backdropBlur)
+                    .then(if (backdropBlur > 0.5.dp) Modifier.blur(backdropBlur) else Modifier)
                     .graphicsLayer {
                         scaleX = homeScale
                         scaleY = homeScale
@@ -227,12 +235,12 @@ fun VetroOSRoot(activity: Activity) {
                     targetState = currentRoute,
                     transitionSpec = {
                         val forward = targetState.ordinal >= initialState.ordinal
-                        (fadeIn(tween(220)) +
-                            slideInHorizontally(animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)) { w -> if (forward) w / 6 else -w / 6 } +
-                            scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow))) togetherWith
-                            (fadeOut(tween(150)) +
-                                slideOutHorizontally(animationSpec = tween(180)) { w -> if (forward) -w / 8 else w / 8 } +
-                                scaleOut(targetScale = 1.03f, animationSpec = tween(150)))
+                        (fadeIn(tween(180)) +
+                            slideInHorizontally(animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f)) { w -> if (forward) w / 7 else -w / 7 } +
+                            scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f))) togetherWith
+                            (fadeOut(tween(120)) +
+                                slideOutHorizontally(animationSpec = tween(150)) { w -> if (forward) -w / 10 else w / 10 } +
+                                scaleOut(targetScale = 1.02f, animationSpec = tween(120)))
                     },
                     label = "routeTransition"
                 ) { route ->
@@ -247,11 +255,12 @@ fun VetroOSRoot(activity: Activity) {
                             currentDate = currentDate,
                             batteryPercent = batteryPercent
                         )
-                        VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps)
+                        VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps, onBack = { currentRoute = VetroAppRoute.HOME })
                         VetroAppRoute.NOTIFICATIONS -> NotificationsWorkspace(
                             items = inbox,
                             onRemove = { IslandBridge.removeFromInbox(it) },
-                            onClearAll = { IslandBridge.clearAll() }
+                            onClearAll = { IslandBridge.clearAll() },
+                            onBack = { currentRoute = VetroAppRoute.HOME }
                         )
                         VetroAppRoute.SETTINGS -> SettingsScreen(
                             glassConfig = glassConfig,
@@ -382,10 +391,17 @@ fun VetroOSRoot(activity: Activity) {
                     onToggleExpand = { islandExpanded = !islandExpanded },
                     onTogglePlay = { isPlaying = !isPlaying },
                     onDismissNotification = { IslandBridge.clearBanner(); islandExpanded = false },
+                    onQuickAction = { action ->
+                        islandExpanded = false
+                        when (action) {
+                            "control" -> showControlCenter = true
+                            "settings" -> currentRoute = VetroAppRoute.SETTINGS
+                            "lock" -> currentRoute = VetroAppRoute.LOCK_SCREEN
+                        }
+                    },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 4.dp)
+                        .padding(top = 6.dp)
                 )
             }
         }

@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,6 +27,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +51,9 @@ import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Favorite
@@ -77,10 +82,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -179,18 +186,24 @@ fun ControlCenterOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Rounded.Add,
-                contentDescription = "Add",
-                tint = Color.White,
-                modifier = Modifier.size(28.dp).iosBounceClick { onDismiss(); onOpenSettings() }
-            )
-            Icon(
-                Icons.Rounded.PowerSettingsNew,
-                contentDescription = "Close",
-                tint = Color.White,
-                modifier = Modifier.size(26.dp).iosBounceClick { onDismiss() }
-            )
+            GlassSurface(
+                shape = CircleShape,
+                style = GlassComponentStyle.CLEAR,
+                modifier = Modifier.size(40.dp).iosBounceClick { onDismiss(); onOpenSettings() }
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+            GlassSurface(
+                shape = CircleShape,
+                style = GlassComponentStyle.CLEAR,
+                modifier = Modifier.size(40.dp).iosBounceClick { onDismiss() }
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.PowerSettingsNew, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
         }
 
         // Right-edge vertical micro-icon strip matching iOS 26/27 Control Center
@@ -488,7 +501,12 @@ fun ControlCenterOverlay(
                             lowPowerEnabled = !lowPowerEnabled
                         }
                         BigCircleToggle(Icons.Rounded.NotificationsOff, focusEnabled, VetroPalette.IosRed, Color.White, Modifier.weight(1f), onToggleFocus)
-                        Spacer(modifier = Modifier.weight(2f))
+                        BigCircleToggle(Icons.Rounded.Calculate, false, VetroPalette.IosOrange, Color.White, Modifier.weight(1f)) {
+                            onDismiss(); onOpenCalculator()
+                        }
+                        BigCircleToggle(Icons.Rounded.Settings, false, VetroPalette.IosBlue, Color.White, Modifier.weight(1f)) {
+                            onDismiss(); onOpenSettings()
+                        }
                     }
                 }
             }
@@ -499,15 +517,18 @@ fun ControlCenterOverlay(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CcCircle(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
+    val bg by animateColorAsState(if (active) activeBg else Color(0x2CFFFFFF), tween(160), label = "ccBg")
+    val tint by animateColorAsState(if (active) activeTint else Color.White, tween(160), label = "ccTint")
     Box(
         modifier = Modifier
             .size(56.dp)
             .clip(CircleShape)
-            .background(if (active) activeBg else Color(0x2EFFFFFF))
+            .background(bg)
+            .border(0.8.dp, Color(if (active) 0x55FFFFFF else 0x33FFFFFF), CircleShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -535,16 +556,24 @@ private fun BigCircleToggle(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val bg by animateColorAsState(if (active) activeBg else Color(0x66222226), tween(170), label = "bigBg")
+    val tint by animateColorAsState(if (active) activeTint else Color.White, tween(170), label = "bigTint")
     Box(
         modifier = modifier
             .height(72.dp)
             .clip(CircleShape)
-            .background(if (active) activeBg else Color(0xE0262629))
-            .border(0.8.dp, Color(0x28FFFFFF), CircleShape)
+            .background(bg)
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x44FFFFFF))
+                ),
+                shape = CircleShape
+            )
             .iosBounceClick(onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(26.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
     }
 }
 
@@ -556,15 +585,35 @@ private fun VerticalPillSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val latestValue by rememberUpdatedState(value)
+    val latestOnChange by rememberUpdatedState(onValueChange)
+    val smoothValue by animateFloatAsState(
+        targetValue = value.coerceIn(0.06f, 1f),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 750f),
+        label = "pillSliderFill"
+    )
     Box(
         modifier = modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(32.dp))
-            .background(Color(0xA61A1A1E))
-            .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
+            .background(Color(0x661C1C22))
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x44FFFFFF))
+                ),
+                shape = RoundedCornerShape(32.dp)
+            )
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val next = (1f - (offset.y / size.height.toFloat())).coerceIn(0f, 1f)
+                    latestOnChange(next)
+                }
+            }
             .pointerInput(Unit) {
                 detectVerticalDragGestures { _, dragAmount ->
-                    onValueChange((value - dragAmount / size.height.toFloat()).coerceIn(0f, 1f))
+                    val next = (latestValue - dragAmount / size.height.toFloat()).coerceIn(0f, 1f)
+                    latestOnChange(next)
                 }
             },
         contentAlignment = Alignment.BottomCenter
@@ -572,13 +621,13 @@ private fun VerticalPillSlider(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(value.coerceIn(0.08f, 1f))
-                .background(Color.White)
+                .fillMaxHeight(smoothValue)
+                .background(Color(0xEBFFFFFF))
         )
         Icon(
             icon,
             null,
-            tint = if (value > 0.22f) activeIconColor else Color.White,
+            tint = if (smoothValue > 0.22f) activeIconColor else Color.White,
             modifier = Modifier.padding(bottom = 18.dp).size(24.dp)
         )
     }

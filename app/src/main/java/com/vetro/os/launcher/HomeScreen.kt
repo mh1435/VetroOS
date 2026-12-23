@@ -25,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +59,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -107,7 +111,10 @@ import com.vetro.os.design.LocalLiquidGlass
 import com.vetro.os.design.VetroIconPack
 import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
+import com.vetro.os.design.iosScrollEdgeEffect
 import com.vetro.os.design.liquidGlass
+import com.vetro.os.settings.VetroPrefs
+import kotlin.math.absoluteValue
 
 enum class AppSortMode(val label: String) {
     AZ("A–Z"),
@@ -154,8 +161,8 @@ fun HomeScreen(
     val haptic = LocalHapticFeedback.current
     val pagerState = rememberPagerState(pageCount = { 2 })
     var jiggleMode by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableStateOf(AppSortMode.AZ) }
-    var hiddenPackages by remember { mutableStateOf(setOf<String>()) }
+    var sortMode by remember { mutableStateOf(runCatching { AppSortMode.valueOf(VetroPrefs.loadSortMode(context)) }.getOrDefault(AppSortMode.AZ)) }
+    var hiddenPackages by remember { mutableStateOf(VetroPrefs.loadHiddenPackages(context)) }
     val visibleSortedApps = remember(deviceApps, sortMode, hiddenPackages) {
         val filtered = deviceApps.filterNot { it.packageName in hiddenPackages }
         when (sortMode) {
@@ -176,6 +183,8 @@ fun HomeScreen(
     var entered by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { entered = true }
+    LaunchedEffect(sortMode) { VetroPrefs.saveSortMode(context, sortMode.name) }
+    LaunchedEffect(hiddenPackages) { VetroPrefs.saveHiddenPackages(context, hiddenPackages) }
     LaunchedEffect(showSpotlight) { onSpotlightOpenChange(showSpotlight) }
     val entranceScale by animateFloatAsState(
         targetValue = if (entered) 1f else 0.94f,
@@ -210,17 +219,29 @@ fun HomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 48.dp, bottom = 84.dp),
+                .padding(top = 12.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) { page ->
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+                val pageScale = 1f - (0.045f * pageOffset)
+                val pageAlpha = 1f - (0.28f * pageOffset)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = pageScale
+                            scaleY = pageScale
+                            alpha = pageAlpha
+                        }
+                ) {
                 if (page == 0) {
                     HomePrimaryPage(
                         coreApps = coreVetroApps,
-                        deviceApps = visibleSortedApps.take(14),
+                        deviceApps = visibleSortedApps.take(10),
                         useCustomIconPack = useCustomIconPack,
                         jiggleMode = jiggleMode,
                         sortMode = sortMode,
@@ -265,6 +286,7 @@ fun HomeScreen(
                         }
                     )
                 }
+                }
             }
 
             if (jiggleMode) {
@@ -282,8 +304,11 @@ fun HomeScreen(
             // Morphing page indicator dots + compact Search capsule
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .padding(bottom = 6.dp)
+                    .liquidGlass(RoundedCornerShape(999.dp), style = GlassComponentStyle.CLEAR)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 repeat(2) { index ->
                     val active = pagerState.currentPage == index
@@ -339,16 +364,16 @@ fun HomeScreen(
             }
 
             GlassSurface(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(28.dp),
                 style = GlassComponentStyle.DOCK,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -358,7 +383,7 @@ fun HomeScreen(
                             useCustomIconPack = useCustomIconPack,
                             jiggle = jiggleMode,
                             showLabel = false,
-                            iconSizeDp = 54,
+                            iconSizeDp = 50,
                             onClick = { launchDeviceApp(context, app.packageName, hostView) },
                             onLongClick = { jiggleMode = true }
                         )
@@ -425,24 +450,39 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 18.2 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 19.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(22.dp))
-                        Text("22°", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.CLEAR) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                val batTint = when {
+                                    batteryPercent >= 60 -> VetroPalette.IosGreen
+                                    batteryPercent >= 25 -> VetroPalette.IosOrange
+                                    else -> VetroPalette.IosRed
+                                }
+                                Icon(Icons.Rounded.BatteryStd, null, tint = batTint, modifier = Modifier.size(13.dp))
+                                Text("$batteryPercent%", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(20.dp))
+                        Text("22°", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Light)
                     }
-                    // Quick One UI / HyperOS-style Sort pill right in header
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x38FFFFFF))
-                            .iosBounceClick(onCycleSort)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    // Quick One UI / HyperOS-style Sort pill in Liquid Glass
+                    GlassSurface(
+                        shape = RoundedCornerShape(999.dp),
+                        style = GlassComponentStyle.CLEAR,
+                        modifier = Modifier.iosBounceClick(onCycleSort)
                     ) {
+                        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(Icons.Rounded.SortByAlpha, null, tint = Color.White, modifier = Modifier.size(12.dp))
                             Text(sortMode.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
                         }
                     }
                 }
@@ -451,9 +491,10 @@ private fun HomePrimaryPage(
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
+            contentPadding = PaddingValues(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f).iosScrollEdgeEffect(soft = true)
         ) {
             items(coreApps, key = { "core_${it.name}" }) { app ->
                 AppSquircle(app.name, app.icon, app.bgColor, Color.White, jiggleMode, { onCoreClick(app) }, onToggleJiggle)
@@ -494,7 +535,7 @@ private fun AppSquircle(
     } else 0f
 
     val iconMod = when (cfg.iconStyle) {
-        IconGlassStyle.DARK -> Modifier.size(iconSizeDp.dp).clip(IosIconSquircle).background(Color(0xFF1B1B1E)).border(0.85.dp, Color(0x38FFFFFF), IosIconSquircle)
+        IconGlassStyle.DARK -> Modifier.size(iconSizeDp.dp).liquidGlass(IosIconSquircle, darkBase = true, elevation = 4.dp, style = GlassComponentStyle.REGULAR_SMALL)
         IconGlassStyle.CLEAR -> Modifier.size(iconSizeDp.dp).liquidGlass(IosIconSquircle, darkBase = false, style = GlassComponentStyle.CLEAR)
         IconGlassStyle.TINTED -> Modifier.size(iconSizeDp.dp).liquidGlass(IosIconSquircle, darkBase = true, style = GlassComponentStyle.REGULAR_SMALL)
         IconGlassStyle.CLASSIC -> Modifier.size(iconSizeDp.dp).clip(IosIconSquircle).background(bgColor)
@@ -645,6 +686,17 @@ private fun AppLibraryPage(
     onDeviceAppClick: (DeviceAppInfo) -> Unit,
     onToggleHide: (String) -> Unit
 ) {
+    var activeFilter by remember { mutableStateOf("All") }
+    val filteredDevice = remember(deviceApps, hiddenPackages, activeFilter) {
+        when (activeFilter) {
+            "Hidden" -> deviceApps.filter { it.packageName in hiddenPackages }
+            "Core" -> emptyList()
+            else -> deviceApps
+        }
+    }
+    val showCore = activeFilter == "All" || activeFilter == "Core"
+    val filters = remember(hiddenPackages.size) { listOf("All", "Core", "Hidden (${hiddenPackages.size})") }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -658,21 +710,53 @@ private fun AppLibraryPage(
                 }
             }
         }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(coreApps, key = { "lib_core_${it.name}" }) { app -> AppSquircle(app.name, app.icon, app.bgColor, Color.White, false, { onCoreClick(app) }, {}) }
-            items(deviceApps, key = { "lib_${it.packageName}" }) { app ->
-                RealAppSquircle(
-                    app = app,
-                    useCustomIconPack = useCustomIconPack,
-                    jiggle = app.packageName in hiddenPackages,
-                    onClick = { onDeviceAppClick(app) },
-                    onLongClick = {},
-                    onHide = { onToggleHide(app.packageName) }
-                )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            filters.forEach { label ->
+                val key = label.substringBefore(" (")
+                val selected = activeFilter == key
+                GlassSurface(
+                    shape = RoundedCornerShape(999.dp),
+                    darkBase = !selected,
+                    style = if (selected) GlassComponentStyle.CLEAR else GlassComponentStyle.REGULAR_SMALL,
+                    modifier = Modifier.iosBounceClick { activeFilter = key }
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Color.White else VetroPalette.LabelSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+        if (activeFilter == "Hidden" && filteredDevice.isEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                GlassSurface(shape = RoundedCornerShape(22.dp), style = GlassComponentStyle.REGULAR_SMALL) {
+                    Text("No hidden apps • Long-press any app to hide", color = VetroPalette.LabelSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f).iosScrollEdgeEffect(soft = true)
+            ) {
+                if (showCore) {
+                    items(coreApps, key = { "lib_core_${it.name}" }) { app -> AppSquircle(app.name, app.icon, app.bgColor, Color.White, false, { onCoreClick(app) }, {}) }
+                }
+                items(filteredDevice, key = { "lib_${it.packageName}" }) { app ->
+                    RealAppSquircle(
+                        app = app,
+                        useCustomIconPack = useCustomIconPack,
+                        jiggle = app.packageName in hiddenPackages,
+                        onClick = { onDeviceAppClick(app) },
+                        onLongClick = {},
+                        onHide = { onToggleHide(app.packageName) }
+                    )
+                }
             }
         }
     }
@@ -689,8 +773,12 @@ private fun SpotlightOverlay(
     onSelectDevice: (DeviceAppInfo) -> Unit,
     onClose: () -> Unit
 ) {
-    val coreHits = coreApps.filter { it.name.contains(query, true) || it.category.contains(query, true) }
-    val devHits = deviceApps.filter { it.label.contains(query, true) }
+    val coreHits = remember(query, coreApps) {
+        if (query.isBlank()) coreApps else coreApps.filter { it.name.contains(query, true) || it.category.contains(query, true) }
+    }
+    val devHits = remember(query, deviceApps) {
+        if (query.isBlank()) deviceApps.take(12) else deviceApps.filter { it.label.contains(query, true) }
+    }
 
     Box(
         modifier = Modifier
@@ -710,7 +798,28 @@ private fun SpotlightOverlay(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Applications", color = Color(0x99EBEBF5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(coreApps, key = { "qa_${it.name}" }) { app ->
+                            GlassSurface(
+                                shape = RoundedCornerShape(999.dp),
+                                style = GlassComponentStyle.CLEAR,
+                                modifier = Modifier.iosBounceClick { onSelectCore(app) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(app.icon, null, tint = app.bgColor, modifier = Modifier.size(14.dp))
+                                    Text(app.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Applications", color = Color(0x99EBEBF5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${coreHits.size + devHits.size} found", color = Color(0x77EBEBF5), fontSize = 11.sp)
+                    }
                     GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true, style = GlassComponentStyle.APP_LIBRARY) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             coreHits.take(3).forEach { app ->

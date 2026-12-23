@@ -27,6 +27,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
@@ -61,7 +62,7 @@ import kotlin.math.abs
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
+fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val hostView = LocalView.current
     val cards = deviceApps.take(15)
@@ -71,10 +72,26 @@ fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(top = 52.dp, bottom = 92.dp),
+            .padding(top = 18.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("App Switcher", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Swipe between apps • tap any card to jump in", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
+            }
+            GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.CLEAR, modifier = Modifier.iosBounceClick(onBack)) {
+                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = VetroPalette.IosBlue, modifier = Modifier.size(15.dp))
+                    Text("Home", color = VetroPalette.IosBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+        if (false) Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Text("App Switcher", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("Swipe between apps • tap any card to jump in", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
         }
@@ -128,18 +145,16 @@ fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
                         Icon(Icons.Rounded.OpenInNew, null, tint = VetroPalette.LabelSecondary, modifier = Modifier.size(17.dp))
                     }
 
-                    // Full-height floating card preview
-                    Box(
+                    // Full-height Liquid Glass card preview
+                    GlassSurface(
+                        shape = RoundedCornerShape(36.dp),
+                        style = GlassComponentStyle.REGULAR_MEDIUM,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .clip(RoundedCornerShape(36.dp))
-                            .background(Color(0xFF1C1C1E))
-                            .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(36.dp))
                             .iosBounceClick { launchDeviceApp(context, app.packageName, hostView) }
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
                     ) {
+                    Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Box(
                                 modifier = Modifier.size(84.dp).clip(IosIconSquircle).background(Color(0xFF2C2C2E)).border(1.dp, Color(0x30FFFFFF), IosIconSquircle),
@@ -160,6 +175,7 @@ fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -167,17 +183,22 @@ fun MultitaskWorkspace(deviceApps: List<DeviceAppInfo>) {
 }
 
 @Composable
-fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> Unit, onClearAll: () -> Unit) {
+fun NotificationsWorkspace(items: List<IslandNotification>, onRemove: (Long) -> Unit, onClearAll: () -> Unit, onBack: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(top = 52.dp, bottom = 92.dp, start = 18.dp, end = 18.dp),
+            .padding(top = 18.dp, bottom = 20.dp, start = 18.dp, end = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Notifications", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.CLEAR, modifier = Modifier.iosBounceClick(onBack)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, tint = VetroPalette.IosBlue, modifier = Modifier.padding(7.dp).size(16.dp))
+                }
+                Text("Notifications", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
             if (items.isNotEmpty()) {
                 GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick { onClearAll() }) {
                     Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

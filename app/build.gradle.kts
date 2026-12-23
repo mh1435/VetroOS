@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("vetroVersionCode") as String?)?.toIntOrNull() ?: 8
-        versionName = "18.2.0-DailyDriver"
+        versionName = "19.0.0-Milestone"
 
         vectorDrawables {
             useSupportLibrary = true

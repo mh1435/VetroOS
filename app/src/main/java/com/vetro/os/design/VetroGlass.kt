@@ -300,10 +300,10 @@ object VetroWallpapers {
 }
 
 object VetroMotion {
-    // Tuned to match Apple iOS 27 UISpringTimingParameters fluid feel
-    fun <T> fluid() = spring<T>(dampingRatio = 0.78f, stiffness = 360f)
-    fun <T> snappy() = spring<T>(dampingRatio = 0.62f, stiffness = 460f)
-    fun <T> pillMorph() = spring<T>(dampingRatio = 0.66f, stiffness = 320f)
+    // Tuned for ultra-fluid 120Hz Apple iOS 27 UISpringTimingParameters feel
+    fun <T> fluid() = spring<T>(dampingRatio = 0.80f, stiffness = 400f)
+    fun <T> snappy() = spring<T>(dampingRatio = 0.68f, stiffness = 540f)
+    fun <T> pillMorph() = spring<T>(dampingRatio = 0.72f, stiffness = 380f)
 }
 
 fun <T> vetroSpring(
@@ -320,14 +320,14 @@ fun Modifier.iosBounceClick(onClick: () -> Unit): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.93f else 1.0f,
-        animationSpec = if (pressed) spring(dampingRatio = 0.90f, stiffness = 850f)
-        else spring(dampingRatio = 0.68f, stiffness = 620f),
+        targetValue = if (pressed) 0.935f else 1.0f,
+        animationSpec = if (pressed) spring(dampingRatio = 0.92f, stiffness = 920f)
+        else spring(dampingRatio = 0.72f, stiffness = 700f),
         label = "iosGlassPressScale"
     )
     val sheenAlpha by animateFloatAsState(
-        targetValue = if (pressed) 0.16f else 0.0f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        targetValue = if (pressed) 0.18f else 0.0f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 640f),
         label = "iosGlassPressSheen"
     )
     this
@@ -341,11 +341,10 @@ fun Modifier.iosBounceClick(onClick: () -> Unit): Modifier = composed {
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = sheenAlpha),
-                            Color.White.copy(alpha = sheenAlpha * 0.25f)
+                            Color.White.copy(alpha = (sheenAlpha * 1.15f).coerceAtMost(0.28f)),
+                            Color.White.copy(alpha = sheenAlpha * 0.22f)
                         )
-                    ),
-                    blendMode = BlendMode.Plus
+                    )
                 )
             }
         }
@@ -382,43 +381,43 @@ fun Modifier.liquidGlass(
             spotColor = if (darkBase) Color(0x40000000) else Color(0x18000000)
         )
         .clip(shape)
-        // Official Apple Material base + Liquid Glass fill
+        // Official Apple Material base + richer Liquid Glass frosted fill
         .background(
             brush = Brush.verticalGradient(
                 colors = if (style == GlassComponentStyle.WIDGET_GLASS && darkBase) {
                     listOf(
-                        AppleIos27GlassTokens.WidgetGlassTop.copy(alpha = (baseAlpha + 0.14f).coerceAtMost(0.88f)),
-                        AppleIos27GlassTokens.WidgetGlassBottom.copy(alpha = baseAlpha)
+                        AppleIos27GlassTokens.WidgetGlassTop.copy(alpha = (baseAlpha + 0.16f).coerceAtMost(0.86f)),
+                        AppleIos27GlassTokens.WidgetGlassBottom.copy(alpha = (baseAlpha + 0.04f).coerceAtMost(0.78f))
                     )
                 } else {
                     listOf(
-                        baseColor.copy(alpha = (baseAlpha + 0.08f).coerceAtMost(0.92f)),
-                        baseColor.copy(alpha = baseAlpha),
-                        baseColor.copy(alpha = (baseAlpha - 0.06f).coerceAtLeast(0.04f))
+                        baseColor.copy(alpha = (baseAlpha + 0.12f).coerceAtMost(0.92f)),
+                        baseColor.copy(alpha = (baseAlpha + 0.03f).coerceAtMost(0.88f)),
+                        baseColor.copy(alpha = (baseAlpha - 0.04f).coerceAtLeast(0.06f))
                     )
                 }
             )
         )
         // Apple iOS 27 Luminosity sheen overlay (#F8F8F8)
-        .background(AppleIos27GlassTokens.ClearFill.copy(alpha = if (cfg.reduceTransparency) 0.03f else 0.09f))
-        // GPU-fast single-pass Liquid Glass top specular highlight (zero BlendMode.Plus stalls)
+        .background(AppleIos27GlassTokens.ClearFill.copy(alpha = if (cfg.reduceTransparency) 0.03f else 0.11f))
+        // Optical Liquid Glass top-to-bottom specular refraction pass
         .background(
             brush = Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.13f * rim),
-                0.24f to Color.Transparent,
-                0.85f to Color.Transparent,
-                1.0f to style.bottomGlow.copy(alpha = 0.08f * rim)
+                0.0f to Color.White.copy(alpha = 0.22f * rim),
+                0.28f to Color.White.copy(alpha = 0.04f * rim),
+                0.78f to Color.Transparent,
+                1.0f to style.bottomGlow.copy(alpha = 0.14f * rim)
             )
         )
-        // Crisp outer rim & fine side bevel
+        // Crisp optical glass rim & dual-corner bevel highlight
         .border(
-            width = if (cfg.increaseContrast) 1.25.dp else 0.75.dp,
+            width = if (cfg.increaseContrast) 1.35.dp else 0.9.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    style.sideRim.copy(alpha = rim),
-                    style.outerRim.copy(alpha = rim * 0.35f),
-                    style.topGlow.copy(alpha = rim * 0.22f),
-                    style.bottomGlow.copy(alpha = rim * 0.62f)
+                    Color.White.copy(alpha = (rim * 0.92f).coerceAtMost(0.95f)),
+                    style.sideRim.copy(alpha = rim * 0.45f),
+                    style.topGlow.copy(alpha = rim * 0.24f),
+                    style.bottomGlow.copy(alpha = rim * 0.72f)
                 )
             ),
             shape = shape
