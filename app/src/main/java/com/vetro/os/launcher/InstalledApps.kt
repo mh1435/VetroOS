@@ -20,7 +20,8 @@ data class DeviceAppInfo(
     val label: String,
     val packageName: String,
     val className: String,
-    val icon: ImageBitmap?
+    val icon: ImageBitmap?,
+    val installTimeMs: Long = 0L
 )
 
 data class InstalledIconPack(

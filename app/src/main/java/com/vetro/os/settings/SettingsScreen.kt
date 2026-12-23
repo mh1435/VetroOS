@@ -144,7 +144,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("VetroOS 16.0 • Liquid Glass Dock", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("VetroOS 17.0 • 120Hz Smooth & Sort", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(VetroPalette.IosRed), contentAlignment = Alignment.Center) {
                             Text("1", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)

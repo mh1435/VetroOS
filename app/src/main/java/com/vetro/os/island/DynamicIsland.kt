@@ -113,7 +113,7 @@ object IslandBridge {
 
     private val _inbox = MutableStateFlow<List<IslandNotification>>(
         listOf(
-            IslandNotification(1L, "VetroOS 16.0", "Real iOS app dock, Vetro Settings icon & idle Dynamic Island fix.", "com.vetro.os", "now")
+            IslandNotification(1L, "VetroOS 17.0", "120Hz scroll fix, compact dock, A–Z/Latest sort & app quick actions.", "com.vetro.os", "now")
         )
     )
     val inbox: StateFlow<List<IslandNotification>> = _inbox

@@ -56,6 +56,15 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.SortByAlpha
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.DeleteOutline
+import android.provider.Settings
+import android.net.Uri
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -96,6 +105,12 @@ import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
 import com.vetro.os.design.liquidGlass
 
+enum class AppSortMode(val label: String) {
+    AZ("A–Z"),
+    ZA("Z–A"),
+    LATEST("Latest")
+}
+
 enum class VetroAppRoute {
     HOME, MULTITASK, NOTIFICATIONS, SETTINGS, CALCULATOR, TIMER, NOTES, CONTROL_CENTER, LOCK_SCREEN
 }
@@ -135,6 +150,23 @@ fun HomeScreen(
     val haptic = LocalHapticFeedback.current
     val pagerState = rememberPagerState(pageCount = { 2 })
     var jiggleMode by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(AppSortMode.AZ) }
+    var hiddenPackages by remember { mutableStateOf(setOf<String>()) }
+    val visibleSortedApps = remember(deviceApps, sortMode, hiddenPackages) {
+        val filtered = deviceApps.filterNot { it.packageName in hiddenPackages }
+        when (sortMode) {
+            AppSortMode.AZ -> filtered.sortedBy { it.label.lowercase() }
+            AppSortMode.ZA -> filtered.sortedByDescending { it.label.lowercase() }
+            AppSortMode.LATEST -> filtered.sortedByDescending { it.installTimeMs }
+        }
+    }
+    val allSortedApps = remember(deviceApps, sortMode) {
+        when (sortMode) {
+            AppSortMode.AZ -> deviceApps.sortedBy { it.label.lowercase() }
+            AppSortMode.ZA -> deviceApps.sortedByDescending { it.label.lowercase() }
+            AppSortMode.LATEST -> deviceApps.sortedByDescending { it.installTimeMs }
+        }
+    }
     var showSpotlight by remember { mutableStateOf(false) }
     var spotlightQuery by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf(false) }
@@ -202,10 +234,22 @@ fun HomeScreen(
                 } else {
                     AppLibraryPage(
                         coreApps = coreVetroApps,
-                        deviceApps = deviceApps,
+                        deviceApps = allSortedApps,
+                        hiddenPackages = hiddenPackages,
+                        sortMode = sortMode,
+                        onCycleSort = {
+                            sortMode = when (sortMode) {
+                                AppSortMode.AZ -> AppSortMode.ZA
+                                AppSortMode.ZA -> AppSortMode.LATEST
+                                AppSortMode.LATEST -> AppSortMode.AZ
+                            }
+                        },
                         useCustomIconPack = useCustomIconPack,
                         onCoreClick = { onOpenRoute(it.route) },
-                        onDeviceAppClick = { launchDeviceApp(context, it.packageName, hostView) }
+                        onDeviceAppClick = { launchDeviceApp(context, it.packageName, hostView) },
+                        onToggleHide = { pkg ->
+                            hiddenPackages = if (pkg in hiddenPackages) hiddenPackages - pkg else hiddenPackages + pkg
+                        }
                     )
                 }
             }
@@ -258,34 +302,40 @@ fun HomeScreen(
                 Text(if (pagerState.currentPage == 0) "Search" else "App Library", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
 
-            // Real iOS 27 Liquid Glass App Dock (4 real apps, no tab bar buttons!)
+            // Sleek compact iOS 27 Liquid Glass App Dock (NO text labels, smart app matching)
             val dockApps = remember(deviceApps) {
-                val preferredKeywords = listOf("phone", "dialer", "messages", "sms", "chrome", "browser", "camera")
+                val groups = listOf(
+                    listOf("dialer", "phone", "telecom"),
+                    listOf("messages", "messaging", "mms", "sms"),
+                    listOf("chrome", "browser", "safari", "firefox"),
+                    listOf("camera")
+                )
                 val picked = mutableListOf<DeviceAppInfo>()
-                for (kw in preferredKeywords) {
+                for (kws in groups) {
                     val match = deviceApps.firstOrNull { app ->
-                        app !in picked && (app.label.lowercase().contains(kw) || app.packageName.lowercase().contains(kw))
+                        val l = app.label.lowercase()
+                        val p = app.packageName.lowercase()
+                        app !in picked && !l.contains("remote") && kws.any { kw -> l == kw || l.contains(kw) || p.contains(".$kw") }
                     }
                     if (match != null) picked.add(match)
-                    if (picked.size == 4) break
                 }
                 if (picked.size < 4) {
-                    deviceApps.filter { it !in picked }.take(4 - picked.size).forEach { picked.add(it) }
+                    deviceApps.filter { it !in picked && !it.label.lowercase().contains("remote") }.take(4 - picked.size).forEach { picked.add(it) }
                 }
-                picked
+                picked.take(4)
             }
 
             GlassSurface(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(30.dp),
                 style = GlassComponentStyle.DOCK,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -294,6 +344,8 @@ fun HomeScreen(
                             app = app,
                             useCustomIconPack = useCustomIconPack,
                             jiggle = jiggleMode,
+                            showLabel = false,
+                            iconSizeDp = 54,
                             onClick = { launchDeviceApp(context, app.packageName, hostView) },
                             onLongClick = { jiggleMode = true }
                         )
@@ -344,40 +396,64 @@ private fun HomePrimaryPage(
     deviceApps: List<DeviceAppInfo>,
     useCustomIconPack: Boolean,
     jiggleMode: Boolean,
+    sortMode: AppSortMode,
+    onCycleSort: () -> Unit,
     currentTime: String,
     currentDate: String,
     batteryPercent: Int,
     onCoreClick: (VetroAppItem) -> Unit,
     onDeviceAppClick: (DeviceAppInfo) -> Unit,
+    onHideApp: (String) -> Unit,
     onToggleJiggle: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        GlassSurface(modifier = Modifier.fillMaxWidth().height(108.dp), shape = RoundedCornerShape(28.dp), style = GlassComponentStyle.WIDGET_GLASS) {
-            Row(modifier = Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassSurface(modifier = Modifier.fillMaxWidth().height(98.dp), shape = RoundedCornerShape(26.dp), style = GlassComponentStyle.WIDGET_GLASS) {
+            Row(modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text(currentTime, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 16.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
+                    Text("VetroOS 17.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(26.dp))
-                    Text("22°", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Light)
-                    Text("Clear", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(22.dp))
+                        Text("22°", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                    }
+                    // Quick One UI / HyperOS-style Sort pill right in header
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x38FFFFFF))
+                            .iosBounceClick(onCycleSort)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.SortByAlpha, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                            Text(sortMode.label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(coreApps) { app ->
+            items(coreApps, key = { "core_${it.name}" }) { app ->
                 AppSquircle(app.name, app.icon, app.bgColor, Color.White, jiggleMode, { onCoreClick(app) }, onToggleJiggle)
             }
-            items(deviceApps) { app ->
-                RealAppSquircle(app, useCustomIconPack, jiggleMode, { onDeviceAppClick(app) }, onToggleJiggle)
+            items(deviceApps, key = { it.packageName }) { app ->
+                RealAppSquircle(
+                    app = app,
+                    useCustomIconPack = useCustomIconPack,
+                    jiggle = jiggleMode,
+                    onClick = { onDeviceAppClick(app) },
+                    onLongClick = onToggleJiggle,
+                    onHide = { onHideApp(app.packageName) }
+                )
             }
         }
     }
@@ -392,31 +468,38 @@ private fun AppSquircle(
     iconTint: Color,
     jiggle: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    showLabel: Boolean = true,
+    iconSizeDp: Int = 56
 ) {
     val cfg = LocalLiquidGlass.current
-    val transition = rememberInfiniteTransition(label = "jiggle")
-    val angle by transition.animateFloat(-2.2f, 2.2f, infiniteRepeatable(tween(120, easing = LinearEasing), RepeatMode.Reverse), label = "rot")
+    // PERF FIX: Only run jiggle animation when jiggle mode is actually active!
+    val angle = if (jiggle) {
+        val transition = rememberInfiniteTransition(label = "jiggle")
+        val a by transition.animateFloat(-2.2f, 2.2f, infiniteRepeatable(tween(120, easing = LinearEasing), RepeatMode.Reverse), label = "rot")
+        a
+    } else 0f
 
     val iconMod = when (cfg.iconStyle) {
-        IconGlassStyle.DARK -> Modifier.size(58.dp).clip(IosIconSquircle).background(Color(0xFF1B1B1E)).border(0.9.dp, Color(0x38FFFFFF), IosIconSquircle)
-        IconGlassStyle.CLEAR -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = false, style = GlassComponentStyle.CLEAR)
-        IconGlassStyle.TINTED -> Modifier.size(58.dp).liquidGlass(IosIconSquircle, darkBase = true, style = GlassComponentStyle.REGULAR_SMALL)
-        IconGlassStyle.CLASSIC -> Modifier.size(58.dp).clip(IosIconSquircle).background(bgColor)
+        IconGlassStyle.DARK -> Modifier.size(iconSizeDp.dp).clip(IosIconSquircle).background(Color(0xFF1B1B1E)).border(0.85.dp, Color(0x38FFFFFF), IosIconSquircle)
+        IconGlassStyle.CLEAR -> Modifier.size(iconSizeDp.dp).liquidGlass(IosIconSquircle, darkBase = false, style = GlassComponentStyle.CLEAR)
+        IconGlassStyle.TINTED -> Modifier.size(iconSizeDp.dp).liquidGlass(IosIconSquircle, darkBase = true, style = GlassComponentStyle.REGULAR_SMALL)
+        IconGlassStyle.CLASSIC -> Modifier.size(iconSizeDp.dp).clip(IosIconSquircle).background(bgColor)
     }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .graphicsLayer { rotationZ = if (jiggle) angle else 0f }
-            .iosBounceClick(onClick)
+            .graphicsLayer { rotationZ = angle }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(modifier = iconMod, contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = when (cfg.iconStyle) { IconGlassStyle.DARK -> bgColor; IconGlassStyle.TINTED -> VetroPalette.IosTeal; else -> iconTint }, modifier = Modifier.size(29.dp))
+            Icon(icon, label, tint = when (cfg.iconStyle) { IconGlassStyle.DARK -> bgColor; IconGlassStyle.TINTED -> VetroPalette.IosTeal; else -> iconTint }, modifier = Modifier.size((iconSizeDp / 2).dp))
         }
-        Spacer(modifier = Modifier.height(5.dp))
-        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -427,48 +510,113 @@ private fun RealAppSquircle(
     useCustomIconPack: Boolean,
     jiggle: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    onHide: (() -> Unit)? = null,
+    showLabel: Boolean = true,
+    iconSizeDp: Int = 56
 ) {
+    val context = LocalContext.current
     val cfg = LocalLiquidGlass.current
+    var showMenu by remember { mutableStateOf(false) }
+
     val packSpec = if (!useCustomIconPack) remember(app.packageName, app.label) { VetroIconPack.resolve(app.label, app.packageName) } else null
     if (!useCustomIconPack && packSpec != null && cfg.iconPackPackage == null) {
-        AppSquircle(app.label, packSpec.icon, packSpec.backgroundColor, packSpec.tint, jiggle, onClick, onLongClick)
+        AppSquircle(app.label, packSpec.icon, packSpec.backgroundColor, packSpec.tint, jiggle, onClick, { showMenu = true }, showLabel, iconSizeDp)
         return
     }
 
-    val transition = rememberInfiniteTransition(label = "jiggleReal")
-    val angle by transition.animateFloat(-2.2f, 2.2f, infiniteRepeatable(tween(120, easing = LinearEasing), RepeatMode.Reverse), label = "rotReal")
-    val colorFilter = when (cfg.iconStyle) {
-        IconGlassStyle.CLEAR -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.2f) })
-        IconGlassStyle.TINTED -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-        IconGlassStyle.DARK -> null
-        IconGlassStyle.CLASSIC -> null
+    // PERF FIX: Zero idle infinite animations during normal 120Hz scrolling!
+    val angle = if (jiggle) {
+        val transition = rememberInfiniteTransition(label = "jiggleReal")
+        val a by transition.animateFloat(-2.2f, 2.2f, infiniteRepeatable(tween(120, easing = LinearEasing), RepeatMode.Reverse), label = "rotReal")
+        a
+    } else 0f
+
+    val colorFilter = remember(cfg.iconStyle) {
+        when (cfg.iconStyle) {
+            IconGlassStyle.CLEAR -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.2f) })
+            IconGlassStyle.TINTED -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+            else -> null
+        }
     }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .graphicsLayer { rotationZ = if (jiggle) angle else 0f }
-            .iosBounceClick(onClick)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    ) {
-        Box(modifier = Modifier.size(58.dp).clip(IosIconSquircle), contentAlignment = Alignment.Center) {
-            if (app.icon != null) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = colorFilter,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (cfg.iconStyle == IconGlassStyle.CLEAR) 0.78f else 1f }
-                )
-            } else {
-                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Apps, app.label, tint = Color.White, modifier = Modifier.size(28.dp))
+    Box(contentAlignment = Alignment.TopEnd) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .graphicsLayer { rotationZ = angle }
+                .combinedClickable(onClick = { if (jiggle && onHide != null) onHide() else onClick() }, onLongClick = { showMenu = true })
+        ) {
+            Box(modifier = Modifier.size(iconSizeDp.dp).clip(IosIconSquircle), contentAlignment = Alignment.Center) {
+                if (app.icon != null) {
+                    Image(
+                        bitmap = app.icon,
+                        contentDescription = app.label,
+                        contentScale = ContentScale.Crop,
+                        colorFilter = colorFilter,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (cfg.iconStyle == IconGlassStyle.CLEAR) 0.78f else 1f }
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Apps, app.label, tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
                 }
             }
+            if (showLabel) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(app.label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
         }
-        Spacer(modifier = Modifier.height(5.dp))
-        Text(app.label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+
+        // Jiggle mode minus badge to hide/remove app from Home in 1 tap
+        if (jiggle && onHide != null) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE5E5EA))
+                    .clickable { onHide() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Remove, null, tint = Color.Black, modifier = Modifier.size(14.dp))
+            }
+        }
+
+        // One UI / HyperOS / iOS-style Quick Actions Menu on long-press
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("App Info") },
+                leadingIcon = { Icon(Icons.Rounded.Info, null) },
+                onClick = {
+                    showMenu = false
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
+                    }
+                }
+            )
+            if (onHide != null) {
+                DropdownMenuItem(
+                    text = { Text("Hide from Home") },
+                    leadingIcon = { Icon(Icons.Rounded.VisibilityOff, null) },
+                    onClick = { showMenu = false; onHide() }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Uninstall") },
+                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = VetroPalette.IosRed) },
+                onClick = {
+                    showMenu = false
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
+                    }
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Edit Home Screen") },
+                leadingIcon = { Icon(Icons.Rounded.Apps, null) },
+                onClick = { showMenu = false; onLongClick() }
+            )
+        }
     }
 }
 
@@ -476,16 +624,43 @@ private fun RealAppSquircle(
 private fun AppLibraryPage(
     coreApps: List<VetroAppItem>,
     deviceApps: List<DeviceAppInfo>,
+    hiddenPackages: Set<String>,
+    sortMode: AppSortMode,
+    onCycleSort: () -> Unit,
     useCustomIconPack: Boolean,
     onCoreClick: (VetroAppItem) -> Unit,
-    onDeviceAppClick: (DeviceAppInfo) -> Unit
+    onDeviceAppClick: (DeviceAppInfo) -> Unit,
+    onToggleHide: (String) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("App Library", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("${deviceApps.size + coreApps.size} apps • iOS Squircle", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
-        LazyVerticalGrid(columns = GridCells.Fixed(4), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(coreApps) { app -> AppSquircle(app.name, app.icon, app.bgColor, Color.White, false, { onCoreClick(app) }, {}) }
-            items(deviceApps) { app -> RealAppSquircle(app, useCustomIconPack, false, { onDeviceAppClick(app) }, {}) }
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("App Library", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("${deviceApps.size + coreApps.size} apps • ${hiddenPackages.size} hidden", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
+            }
+            GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick(onCycleSort)) {
+                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Rounded.SortByAlpha, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    Text("Sort: ${sortMode.label}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(4),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(coreApps, key = { "lib_core_${it.name}" }) { app -> AppSquircle(app.name, app.icon, app.bgColor, Color.White, false, { onCoreClick(app) }, {}) }
+            items(deviceApps, key = { "lib_${it.packageName}" }) { app ->
+                RealAppSquircle(
+                    app = app,
+                    useCustomIconPack = useCustomIconPack,
+                    jiggle = app.packageName in hiddenPackages,
+                    onClick = { onDeviceAppClick(app) },
+                    onLongClick = {},
+                    onHide = { onToggleHide(app.packageName) }
+                )
+            }
         }
     }
 }
