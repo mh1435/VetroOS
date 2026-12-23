@@ -79,6 +79,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
@@ -326,11 +329,11 @@ fun HomeScreen(
             }
 
             GlassSurface(
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(32.dp),
                 style = GlassComponentStyle.DOCK,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 2.dp)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -406,13 +409,13 @@ private fun HomePrimaryPage(
     onHideApp: (String) -> Unit,
     onToggleJiggle: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         GlassSurface(modifier = Modifier.fillMaxWidth().height(98.dp), shape = RoundedCornerShape(26.dp), style = GlassComponentStyle.WIDGET_GLASS) {
             Row(modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 17.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 18.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -438,7 +441,7 @@ private fun HomePrimaryPage(
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -470,7 +473,7 @@ private fun AppSquircle(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     showLabel: Boolean = true,
-    iconSizeDp: Int = 56
+    iconSizeDp: Int = 58
 ) {
     val cfg = LocalLiquidGlass.current
     // PERF FIX: Only run jiggle animation when jiggle mode is actually active!
@@ -498,7 +501,7 @@ private fun AppSquircle(
         }
         if (showLabel) {
             Spacer(modifier = Modifier.height(4.dp))
-            Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = Shadow(color = Color(0xAA000000), offset = Offset(0f, 1.5f), blurRadius = 4f)))
         }
     }
 }
@@ -513,7 +516,7 @@ private fun RealAppSquircle(
     onLongClick: () -> Unit,
     onHide: (() -> Unit)? = null,
     showLabel: Boolean = true,
-    iconSizeDp: Int = 56
+    iconSizeDp: Int = 58
 ) {
     val context = LocalContext.current
     val cfg = LocalLiquidGlass.current
@@ -564,7 +567,7 @@ private fun RealAppSquircle(
             }
             if (showLabel) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(app.label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(app.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = Shadow(color = Color(0xAA000000), offset = Offset(0f, 1.5f), blurRadius = 4f)))
             }
         }
 

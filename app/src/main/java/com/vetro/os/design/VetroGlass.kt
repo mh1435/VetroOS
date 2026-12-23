@@ -320,9 +320,9 @@ fun Modifier.iosBounceClick(onClick: () -> Unit): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1.0f,
-        animationSpec = if (pressed) spring(dampingRatio = 0.85f, stiffness = 700f)
-        else spring(dampingRatio = 0.56f, stiffness = 420f),
+        targetValue = if (pressed) 0.93f else 1.0f,
+        animationSpec = if (pressed) spring(dampingRatio = 0.90f, stiffness = 850f)
+        else spring(dampingRatio = 0.68f, stiffness = 620f),
         label = "iosGlassPressScale"
     )
     val sheenAlpha by animateFloatAsState(
@@ -401,59 +401,18 @@ fun Modifier.liquidGlass(
         )
         // Apple iOS 27 Luminosity sheen overlay (#F8F8F8)
         .background(AppleIos27GlassTokens.ClearFill.copy(alpha = if (cfg.reduceTransparency) 0.03f else 0.09f))
-        // Multi-layer Plus lighter / Plus darker refraction bands & crease hairlines
-        .drawWithContent {
-            drawContent()
-            val h = size.height
-            val w = size.width
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        style.topGlow.copy(alpha = 0.24f * rim),
-                        Color.Transparent,
-                        Color.Transparent,
-                        style.bottomGlow.copy(alpha = 0.16f * rim)
-                    ),
-                    startY = 0f,
-                    endY = h
-                ),
-                blendMode = BlendMode.Plus
+        // GPU-fast single-pass Liquid Glass top specular highlight (zero BlendMode.Plus stalls)
+        .background(
+            brush = Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = 0.13f * rim),
+                0.24f to Color.Transparent,
+                0.85f to Color.Transparent,
+                1.0f to style.bottomGlow.copy(alpha = 0.08f * rim)
             )
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        style.sideRim.copy(alpha = 0.12f * rim),
-                        Color.Transparent,
-                        Color.Transparent,
-                        style.sideRim.copy(alpha = 0.12f * rim)
-                    ),
-                    startX = 0f,
-                    endX = w
-                ),
-                blendMode = BlendMode.Plus
-            )
-            // Curved optical top specular gleam (iOS 27 Liquid Glass edge highlight)
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.22f * rim),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = (h * 0.22f).coerceAtLeast(10f)
-                ),
-                blendMode = BlendMode.Plus
-            )
-            drawLine(
-                color = style.creaseColor.copy(alpha = 0.38f),
-                start = Offset(0f, 1f),
-                end = Offset(w, 1f),
-                strokeWidth = 1.2f
-            )
-        }
+        )
         // Crisp outer rim & fine side bevel
         .border(
-            width = if (cfg.increaseContrast) 1.35.dp else 0.9.dp,
+            width = if (cfg.increaseContrast) 1.25.dp else 0.75.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
                     style.sideRim.copy(alpha = rim),

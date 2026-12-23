@@ -77,6 +77,8 @@ import com.vetro.os.settings.SettingsScreen
 import com.vetro.os.workspace.MultitaskWorkspace
 import com.vetro.os.workspace.NotificationsWorkspace
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -110,7 +112,12 @@ fun VetroOSRoot(activity: Activity) {
 
     val realPackPkg = selectedIconPackPkg?.takeIf { it != "__VETRO_FLAT__" }
     val useFlatBuiltIn = selectedIconPackPkg == "__VETRO_FLAT__"
-    val deviceApps = remember(realPackPkg) { loadDeviceApps(context, realPackPkg) }
+    var deviceApps by remember { mutableStateOf<List<com.vetro.os.launcher.DeviceAppInfo>>(emptyList()) }
+    LaunchedEffect(realPackPkg) {
+        deviceApps = withContext(Dispatchers.IO) {
+            loadDeviceApps(context, realPackPkg)
+        }
+    }
 
     var glassConfig by remember { mutableStateOf(LiquidGlassConfig()) }
     var currentRoute by remember { mutableStateOf(VetroAppRoute.HOME) }
@@ -195,12 +202,12 @@ fun VetroOSRoot(activity: Activity) {
 
     val bgColor = VetroWallpapers.presets.getOrElse(selectedWallpaperIndex) { VetroWallpapers.presets[0] }.second
     val backdropBlur by animateDpAsState(
-        targetValue = if (showControlCenter || spotlightOpen) 22.dp else 0.dp,
+        targetValue = if (showControlCenter || spotlightOpen) 12.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "realOpticalBlur"
     )
     val homeScale by animateFloatAsState(
-        targetValue = if (showControlCenter) 0.93f else 1f,
+        targetValue = if (showControlCenter) 0.95f else 1f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
         label = "ccScaleBehind"
     )
