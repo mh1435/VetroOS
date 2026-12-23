@@ -35,11 +35,11 @@ jobs:
             echo "No VETRO_KEYSTORE_B64 secret found; using ephemeral debug key"
           fi
 
-      - name: Build Debug APK
-        run: gradle assembleDebug -PvetroVersionCode=${{ github.run_number }} --stacktrace
+      - name: Build APK
+        run: gradle assembleRelease -PvetroVersionCode=${{ github.run_number }} --stacktrace
 
       - name: Upload VetroOS APK
         uses: actions/upload-artifact@v4
         with:
-          name: VetroOS-Debug-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: VetroOS-APK
+          path: app/build/outputs/apk/release/app-release.apk

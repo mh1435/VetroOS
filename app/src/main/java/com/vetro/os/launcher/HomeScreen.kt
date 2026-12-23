@@ -123,7 +123,7 @@ enum class AppSortMode(val label: String) {
 }
 
 enum class VetroAppRoute {
-    HOME, MULTITASK, NOTIFICATIONS, SETTINGS, CALCULATOR, TIMER, NOTES, CONTROL_CENTER, LOCK_SCREEN
+    HOME, MULTITASK, NOTIFICATIONS, SETTINGS, CALCULATOR, TIMER, NOTES, CONTROL_CENTER, LOCK_SCREEN, YUME
 }
 
 data class VetroAppItem(
@@ -135,6 +135,7 @@ data class VetroAppItem(
 )
 
 val coreVetroApps = listOf(
+    VetroAppItem("Yume", Icons.Rounded.AutoAwesome, Color(0xFFAF52DE), "Productivity", VetroAppRoute.YUME),
     VetroAppItem("Vetro Settings", Icons.Rounded.AutoAwesome, Color(0xFF0091FF), "System", VetroAppRoute.SETTINGS),
     VetroAppItem("Control", Icons.Rounded.Tune, Color(0xFF007AFF), "System", VetroAppRoute.CONTROL_CENTER),
     VetroAppItem("Lock", Icons.Rounded.Lock, Color(0xFF5856D6), "System", VetroAppRoute.LOCK_SCREEN),

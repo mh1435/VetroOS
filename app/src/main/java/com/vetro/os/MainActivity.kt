@@ -70,6 +70,12 @@ import com.vetro.os.island.IslandBridge
 import com.vetro.os.island.IslandMode
 import com.vetro.os.launcher.HomeScreen
 import com.vetro.os.launcher.VetroAppRoute
+import com.vetro.os.yume.YumeScreen
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.runtime.CompositionLocalProvider
+import com.vetro.os.design.PressScale
+import android.provider.Settings as SystemSettings
 import com.vetro.os.launcher.discoverIconPacks
 import com.vetro.os.launcher.loadDeviceApps
 import com.vetro.os.lockscreen.LockScreen
@@ -220,27 +226,27 @@ fun VetroOSRoot(activity: Activity) {
         label = "ccScaleBehind"
     )
 
+    BackHandler {
+        if (showControlCenter) showControlCenter = false
+        else currentRoute = VetroAppRoute.HOME
+    }
+
     ProvideLiquidGlass(glassConfig.copy(iconPackPackage = realPackPkg)) {
+        CompositionLocalProvider(LocalIndication provides PressScale) {
         Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (backdropBlur > 0.5.dp) Modifier.blur(backdropBlur) else Modifier)
                     .graphicsLayer {
                         scaleX = homeScale
                         scaleY = homeScale
+                        alpha = if (backdropBlur > 0.5.dp) 0.6f else 1f
                     }
             ) {
                 AnimatedContent(
                     targetState = currentRoute,
                     transitionSpec = {
-                        val forward = targetState.ordinal >= initialState.ordinal
-                        (fadeIn(tween(180)) +
-                            slideInHorizontally(animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f)) { w -> if (forward) w / 7 else -w / 7 } +
-                            scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f))) togetherWith
-                            (fadeOut(tween(120)) +
-                                slideOutHorizontally(animationSpec = tween(150)) { w -> if (forward) -w / 10 else w / 10 } +
-                                scaleOut(targetScale = 1.02f, animationSpec = tween(120)))
+                        (fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f)) togetherWith fadeOut(tween(120))
                     },
                     label = "routeTransition"
                 ) { route ->
@@ -256,6 +262,7 @@ fun VetroOSRoot(activity: Activity) {
                             batteryPercent = batteryPercent
                         )
                         VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps, onBack = { currentRoute = VetroAppRoute.HOME })
+                        VetroAppRoute.YUME -> YumeScreen(onBack = { currentRoute = VetroAppRoute.HOME })
                         VetroAppRoute.NOTIFICATIONS -> NotificationsWorkspace(
                             items = inbox,
                             onRemove = { IslandBridge.removeFromInbox(it) },
@@ -346,10 +353,10 @@ fun VetroOSRoot(activity: Activity) {
                     trackTitle = activeMedia?.title ?: notification?.title ?: "Not Playing",
                     artist = activeMedia?.artist ?: notification?.text ?: "Tap to control media",
                     activeMedia = activeMedia,
-                    onToggleWifi = { wifiEnabled = !wifiEnabled },
-                    onToggleBluetooth = { bluetoothEnabled = !bluetoothEnabled },
-                    onToggleAirplane = { airplaneEnabled = !airplaneEnabled },
-                    onToggleCellular = { cellularEnabled = !cellularEnabled },
+                    onToggleWifi = { openSystem(context, SystemSettings.ACTION_WIFI_SETTINGS) },
+                    onToggleBluetooth = { openSystem(context, SystemSettings.ACTION_BLUETOOTH_SETTINGS) },
+                    onToggleAirplane = { openSystem(context, SystemSettings.ACTION_AIRPLANE_MODE_SETTINGS) },
+                    onToggleCellular = { openSystem(context, SystemSettings.ACTION_NETWORK_OPERATOR_SETTINGS) },
                     onToggleFocus = { focusEnabled = !focusEnabled },
                     onToggleTorch = { torchEnabled = !torchEnabled },
                     onToggleRotation = { rotationLocked = !rotationLocked },
@@ -405,5 +412,10 @@ fun VetroOSRoot(activity: Activity) {
                 )
             }
         }
+        }
     }
+}
+
+private fun openSystem(context: android.content.Context, action: String) {
+    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

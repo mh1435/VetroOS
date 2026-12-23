@@ -315,7 +315,10 @@ fun NotesApp(onBack: () -> Unit) {
             "• App Library filters (All / Core / Hidden)"
         ).joinToString("\n")
     }
-    var text by remember { mutableStateOf(initialNote) }
+    val notesContext = androidx.compose.ui.platform.LocalContext.current
+    val notesPrefs = remember { notesContext.getSharedPreferences("vetro_notes", android.content.Context.MODE_PRIVATE) }
+    var text by remember { mutableStateOf(notesPrefs.getString("note", null) ?: initialNote) }
+    androidx.compose.runtime.LaunchedEffect(text) { notesPrefs.edit().putString("note", text).apply() }
     val wordCount = remember(text) { text.trim().split(Regex("\\s+")).count { it.isNotEmpty() } }
 
     Column(
