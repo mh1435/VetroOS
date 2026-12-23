@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.DeleteOutline
+import android.content.Intent
 import android.provider.Settings
 import android.net.Uri
 import androidx.compose.material3.OutlinedTextField
@@ -219,9 +220,17 @@ fun HomeScreen(
                 if (page == 0) {
                     HomePrimaryPage(
                         coreApps = coreVetroApps,
-                        deviceApps = deviceApps.take(14),
+                        deviceApps = visibleSortedApps.take(14),
                         useCustomIconPack = useCustomIconPack,
                         jiggleMode = jiggleMode,
+                        sortMode = sortMode,
+                        onCycleSort = {
+                            sortMode = when (sortMode) {
+                                AppSortMode.AZ -> AppSortMode.ZA
+                                AppSortMode.ZA -> AppSortMode.LATEST
+                                AppSortMode.LATEST -> AppSortMode.AZ
+                            }
+                        },
                         currentTime = currentTime,
                         currentDate = currentDate,
                         batteryPercent = batteryPercent,
@@ -232,6 +241,7 @@ fun HomeScreen(
                             }
                         },
                         onDeviceAppClick = { app -> if (!jiggleMode) launchDeviceApp(context, app.packageName, hostView) },
+                        onHideApp = { pkg -> hiddenPackages = hiddenPackages + pkg },
                         onToggleJiggle = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); jiggleMode = !jiggleMode }
                     )
                 } else {
@@ -415,7 +425,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 18.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 18.2 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
