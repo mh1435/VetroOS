@@ -193,13 +193,13 @@ fun HomeScreen(
     LaunchedEffect(hiddenPackages) { VetroPrefs.saveHiddenPackages(context, hiddenPackages) }
     LaunchedEffect(showSpotlight) { onSpotlightOpenChange(showSpotlight) }
     val entranceScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = 1f,
+        animationSpec = tween(1),
         label = "homeEntranceScale"
     )
     val entranceAlpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(260),
+        animationSpec = tween(140),
         label = "homeEntranceAlpha"
     )
 
@@ -232,17 +232,8 @@ fun HomeScreen(
                 state = pagerState,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) { page ->
-                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
-                val pageScale = 1f - (0.045f * pageOffset)
-                val pageAlpha = 1f - (0.28f * pageOffset)
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = pageScale
-                            scaleY = pageScale
-                            alpha = pageAlpha
-                        }
+                    modifier = Modifier.fillMaxSize()
                 ) {
                 if (page == 0) {
                     HomePrimaryPage(
@@ -310,7 +301,7 @@ fun HomeScreen(
                     val active = pagerState.currentPage == index
                     val dotWidth by animateDpAsState(
                         targetValue = if (active) 18.dp else 6.dp,
-                        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+                        animationSpec = spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMedium),
                         label = "dot$index"
                     )
                     Box(
@@ -447,7 +438,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 26.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 27.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -822,13 +813,13 @@ private fun SpotlightOverlay(
         if (query.isBlank()) coreApps else coreApps.filter { it.name.contains(query, true) || it.category.contains(query, true) }
     }
     val devHits = remember(query, deviceApps) {
-        if (query.isBlank()) deviceApps.take(12) else deviceApps.filter { it.label.contains(query, true) }
+        if (query.isBlank()) deviceApps.take(24) else deviceApps.filter { it.label.contains(query, true) }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xDD07090F))
+            .background(Color(0xF206070B))
             .clickable { onClose() }
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -865,33 +856,43 @@ private fun SpotlightOverlay(
                         Text("Applications", color = Color(0x99EBEBF5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text("${coreHits.size + devHits.size} found", color = Color(0x77EBEBF5), fontSize = 11.sp)
                     }
-                    GlisseSurface(shape = RoundedCornerShape(24.dp), frost = 0.78f, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp).heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            coreHits.take(3).forEach { app ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xE813151B))
+                            .border(0.9.dp, Color(0x28FFFFFF), RoundedCornerShape(24.dp))
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+                            contentPadding = PaddingValues(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(coreHits, key = { "sc_${it.name}" }) { app ->
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectCore(app) }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectCore(app) }.padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(modifier = Modifier.size(34.dp).clip(IosIconSquircle).background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
-                                        Icon(app.icon, null, tint = app.bgColor, modifier = Modifier.size(19.dp))
+                                    Box(modifier = Modifier.size(36.dp).clip(IosIconSquircle).background(Color(0xFF23252E)), contentAlignment = Alignment.Center) {
+                                        Icon(app.icon, null, tint = app.bgColor, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Text(app.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
-                            devHits.take(5).forEach { app ->
+                            items(devHits, key = { "sd_${it.packageName}" }) { app ->
                                 val spec = if (!useCustomIconPack) VetroIconPack.resolve(app.label, app.packageName) else null
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectDevice(app) }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectDevice(app) }.padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(34.dp).clip(IosIconSquircle).background(Color(0xFF1C1C1E)),
+                                        modifier = Modifier.size(36.dp).clip(IosIconSquircle).background(Color(0xFF23252E)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        if (spec != null) Icon(spec.icon, null, tint = spec.backgroundColor, modifier = Modifier.size(19.dp))
+                                        if (spec != null) Icon(spec.icon, null, tint = spec.backgroundColor, modifier = Modifier.size(20.dp))
                                         else if (app.icon != null) Image(app.icon, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                        else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                                        else Icon(Icons.Rounded.Apps, null, tint = Color.White, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Text(app.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)

@@ -6,6 +6,9 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.hardware.camera2.CameraManager
 import android.net.wifi.WifiManager
 import android.bluetooth.BluetoothManager
@@ -113,8 +116,27 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 701)
         }
+        applyImmersiveFullScreen()
         setContent {
             VetroOSRoot(this)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersiveFullScreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullScreen()
+    }
+
+    private fun applyImmersiveFullScreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
         }
     }
 }

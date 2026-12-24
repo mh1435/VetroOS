@@ -321,7 +321,7 @@ fun ControlCenterOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xAD05070C))
+            .background(Color(0xD405070C))
             .clickable { onDismiss() }
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -480,7 +480,7 @@ fun ControlCenterOverlay(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 52.dp, bottom = 10.dp, end = 34.dp),
+                .padding(top = 64.dp, bottom = 14.dp, end = 50.dp),
             pageSpacing = 18.dp
         ) { page ->
             val offset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
@@ -496,16 +496,16 @@ fun ControlCenterOverlay(
                         alpha = pageAlpha
                     }
                     .clickable(enabled = false) {},
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
                 when (page) {
                     // ---------- PAGE 0: Main Controls ----------
                     0 -> Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(152.dp),
+                            modifier = Modifier.fillMaxWidth().height(142.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             GlisseSurface(
