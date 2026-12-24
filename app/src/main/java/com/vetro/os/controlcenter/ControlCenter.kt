@@ -459,21 +459,21 @@ fun ControlCenterOverlay(
                                         })
                                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                MiniDot(Icons.Rounded.CellTower, effectiveCell, VetroPalette.IosGreen, Color.White) {
+                                                MiniDot(Icons.Rounded.CellTower, effectiveCell, VetroPalette.IosGreen, Color.White, onClick = {
                                                     onToggleCellular(); openConnectivityPanel(context)
-                                                }
-                                                MiniDot(Icons.Rounded.Bluetooth, effectiveBt, VetroPalette.IosBlue, Color.White) {
+                                                })
+                                                MiniDot(Icons.Rounded.Bluetooth, effectiveBt, VetroPalette.IosBlue, Color.White, onClick = {
                                                     onToggleBluetooth()
                                                     runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                                }
+                                                })
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                MiniDot(Icons.Rounded.Public, false, VetroPalette.IosBlue, Color.White) {
+                                                MiniDot(Icons.Rounded.Public, false, VetroPalette.IosBlue, Color.White, onClick = {
                                                     runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                                }
-                                                MiniDot(Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black) {
+                                                })
+                                                MiniDot(Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black, onClick = {
                                                     runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                                }
+                                                })
                                             }
                                         }
                                     }
