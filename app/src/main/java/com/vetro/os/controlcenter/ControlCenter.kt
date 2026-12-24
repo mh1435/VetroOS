@@ -629,3 +629,14 @@ private fun VerticalPillSlider(
         )
     }
 }
+
+fun toggleRealTorch(context: Context, enabled: Boolean) {
+    runCatching {
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+        val camId = cm.cameraIdList.firstOrNull { id ->
+            val chars = cm.getCameraCharacteristics(id)
+            chars.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: cm.cameraIdList.firstOrNull() ?: return
+        cm.setTorchMode(camId, enabled)
+    }
+}

@@ -412,7 +412,7 @@ fun SettingsScreen(
                         }
                         "Bluetooth" -> {
                             Text("Bluetooth changes are protected by Android. Use its compact Bluetooth panel.")
-                            TextButton(onClick = { runCatching { context.startActivity(Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_BLUETOOTH else Settings.ACTION_BLUETOOTH_SETTINGS)) } }) { Text("Open Bluetooth panel") }
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.ACTION_BLUETOOTH_SETTINGS else Settings.ACTION_BLUETOOTH_SETTINGS)) } }) { Text("Open Bluetooth panel") }
                         }
                         "Airplane Mode" -> {
                             Text("Android restricts third-party apps from changing airplane mode directly.")

@@ -505,7 +505,7 @@ private fun openSystem(context: android.content.Context, action: String) {
 
 private fun openConnectivityPanel(context: android.content.Context, kind: String) {
     val action = when (kind) {
-        "bluetooth" -> if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_BLUETOOTH else SystemSettings.ACTION_BLUETOOTH_SETTINGS
+        "bluetooth" -> if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.ACTION_BLUETOOTH_SETTINGS else SystemSettings.ACTION_BLUETOOTH_SETTINGS
         else -> if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else SystemSettings.ACTION_WIFI_SETTINGS
     }
     runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

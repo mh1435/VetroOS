@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("vetroVersionCode") as String?)?.toIntOrNull() ?: 9
-        versionName = "24.0.0-GlisseUI"
+        versionName = "24.1.0-GlisseUI"
 
         vectorDrawables {
             useSupportLibrary = true
