@@ -6,6 +6,10 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Bundle
 import android.view.WindowManager
+import android.hardware.camera2.CameraManager
+import android.net.wifi.WifiManager
+import android.bluetooth.BluetoothManager
+import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -105,6 +109,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         enableEdgeToEdge()
+        if (android.os.Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 701)
+        }
         setContent {
             VetroOSRoot(this)
         }
@@ -132,15 +140,21 @@ fun VetroOSRoot(activity: Activity) {
     var spotlightOpen by remember { mutableStateOf(false) }
     var selectedWallpaperIndex by remember { mutableIntStateOf(VetroPrefs.loadWallpaperIndex(context)) }
 
-    var wifiEnabled by remember { mutableStateOf(true) }
-    var bluetoothEnabled by remember { mutableStateOf(true) }
+    var wifiEnabled by remember { mutableStateOf(false) }
+    var bluetoothEnabled by remember { mutableStateOf(false) }
     var airplaneEnabled by remember { mutableStateOf(false) }
-    var cellularEnabled by remember { mutableStateOf(true) }
+    var cellularEnabled by remember { mutableStateOf(false) }
     var focusEnabled by remember { mutableStateOf(false) }
     var torchEnabled by remember { mutableStateOf(false) }
     var rotationLocked by remember { mutableStateOf(false) }
-    var brightness by remember { mutableFloatStateOf(0.8f) }
-    var volume by remember { mutableFloatStateOf(0.6f) }
+    var brightness by remember {
+        mutableFloatStateOf(activity.window.attributes.screenBrightness.takeIf { it in 0.05f..1f } ?: 0.8f)
+    }
+    var volume by remember {
+        val audio = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        mutableFloatStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max)
+    }
     var standByEnabled by remember { mutableStateOf(VetroPrefs.loadStandBy(context)) }
     var islandAlwaysOn by remember { mutableStateOf(VetroPrefs.loadIslandAlwaysOn(context)) }
     var islandXOffsetDp by remember { mutableFloatStateOf(VetroPrefs.loadIslandX(context)) }
@@ -181,6 +195,35 @@ fun VetroOSRoot(activity: Activity) {
         }
     }
 
+    // Read real radio state instead of showing hard-coded tile values. Android 10+
+    // intentionally blocks ordinary apps from silently toggling Wi-Fi/mobile radios.
+    LaunchedEffect(Unit) {
+        while (true) {
+            wifiEnabled = runCatching {
+                @Suppress("DEPRECATION")
+                (context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as WifiManager).isWifiEnabled
+            }.getOrDefault(false)
+            bluetoothEnabled = runCatching {
+                val manager = context.getSystemService(android.content.Context.BLUETOOTH_SERVICE) as BluetoothManager
+                manager.adapter?.isEnabled == true
+            }.getOrDefault(false)
+            cellularEnabled = runCatching {
+                val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                val network = cm.activeNetwork
+                val caps = cm.getNetworkCapabilities(network)
+                caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            }.getOrDefault(false)
+            airplaneEnabled = runCatching {
+                android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+            }.getOrDefault(false)
+            focusEnabled = runCatching {
+                val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                nm.isNotificationPolicyAccessGranted && nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            }.getOrDefault(false)
+            delay(2500)
+        }
+    }
+
     LaunchedEffect(timerRunning, timerSecondsLeft) {
         if (timerRunning && timerSecondsLeft > 0) {
             delay(1000)
@@ -190,10 +233,10 @@ fun VetroOSRoot(activity: Activity) {
     }
 
     val islandMode = when {
-        notification != null -> IslandMode.NOTIFICATION
         timerRunning && timerSecondsLeft > 0 -> IslandMode.TIMER
-        isCharging -> IslandMode.CHARGING
         activeMedia != null -> IslandMode.MEDIA
+        isCharging -> IslandMode.CHARGING
+        notification != null -> IslandMode.NOTIFICATION
         else -> IslandMode.IDLE
     }
 
@@ -285,6 +328,10 @@ fun VetroOSRoot(activity: Activity) {
                             onIslandXOffsetChange = { islandXOffsetDp = it },
                             islandYOffsetDp = islandYOffsetDp,
                             onIslandYOffsetChange = { islandYOffsetDp = it },
+                            brightness = brightness,
+                            onBrightnessChange = { brightness = it; applyWindowBrightness(activity, it) },
+                            volume = volume,
+                            onVolumeChange = { volume = it; applyMediaVolume(context, it) },
                             onBack = { currentRoute = VetroAppRoute.HOME }
                         )
                         VetroAppRoute.CALCULATOR -> CalculatorApp(onBack = { currentRoute = VetroAppRoute.HOME })
@@ -353,16 +400,45 @@ fun VetroOSRoot(activity: Activity) {
                     trackTitle = activeMedia?.title ?: notification?.title ?: "Not Playing",
                     artist = activeMedia?.artist ?: notification?.text ?: "Tap to control media",
                     activeMedia = activeMedia,
-                    onToggleWifi = { openSystem(context, SystemSettings.ACTION_WIFI_SETTINGS) },
-                    onToggleBluetooth = { openSystem(context, SystemSettings.ACTION_BLUETOOTH_SETTINGS) },
+                    onToggleWifi = { openConnectivityPanel(context, "internet") },
+                    onToggleBluetooth = { openConnectivityPanel(context, "bluetooth") },
                     onToggleAirplane = { openSystem(context, SystemSettings.ACTION_AIRPLANE_MODE_SETTINGS) },
-                    onToggleCellular = { openSystem(context, SystemSettings.ACTION_NETWORK_OPERATOR_SETTINGS) },
-                    onToggleFocus = { focusEnabled = !focusEnabled },
-                    onToggleTorch = { torchEnabled = !torchEnabled },
-                    onToggleRotation = { rotationLocked = !rotationLocked },
+                    onToggleCellular = { openConnectivityPanel(context, "internet") },
+                    onToggleFocus = {
+                        val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                        if (!nm.isNotificationPolicyAccessGranted) {
+                            openSystem(context, SystemSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                        } else {
+                            val next = if (nm.currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL) android.app.NotificationManager.INTERRUPTION_FILTER_NONE else android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                            runCatching { nm.setInterruptionFilter(next); focusEnabled = next != android.app.NotificationManager.INTERRUPTION_FILTER_ALL }
+                        }
+                    },
+                    onToggleTorch = {
+                        if (android.os.Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            activity.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 702)
+                        } else {
+                        val next = !torchEnabled
+                        val camera = context.getSystemService(android.content.Context.CAMERA_SERVICE) as CameraManager
+                        val cameraId = camera.cameraIdList.firstOrNull { id ->
+                            camera.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                        }
+                        if (cameraId != null) runCatching { camera.setTorchMode(cameraId, next); torchEnabled = next }
+                        }
+                    },
+                    onToggleRotation = {
+                        rotationLocked = !rotationLocked
+                        activity.requestedOrientation = if (rotationLocked) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    },
                     onBrightnessChange = { brightness = it; applyWindowBrightness(activity, it) },
                     onVolumeChange = { volume = it; applyMediaVolume(context, it) },
-                    onTogglePlay = { isPlaying = !isPlaying },
+                    onTogglePlay = {
+                        val media = activeMedia
+                        if (media?.onPlayPause != null) media.onPlayPause.invoke()
+                        else {
+                            com.vetro.os.controlcenter.dispatchRealMediaKey(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                            isPlaying = !isPlaying
+                        }
+                    },
                     onOpenTimer = { showControlCenter = false; currentRoute = VetroAppRoute.TIMER },
                     onOpenCalculator = { showControlCenter = false; currentRoute = VetroAppRoute.CALCULATOR },
                     onOpenSettings = { showControlCenter = false; currentRoute = VetroAppRoute.SETTINGS },
@@ -396,7 +472,14 @@ fun VetroOSRoot(activity: Activity) {
                     xOffsetDp = islandXOffsetDp,
                     yOffsetDp = islandYOffsetDp,
                     onToggleExpand = { islandExpanded = !islandExpanded },
-                    onTogglePlay = { isPlaying = !isPlaying },
+                    onTogglePlay = {
+                        val media = activeMedia
+                        if (media?.onPlayPause != null) media.onPlayPause.invoke()
+                        else {
+                            com.vetro.os.controlcenter.dispatchRealMediaKey(context, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                            isPlaying = !isPlaying
+                        }
+                    },
                     onDismissNotification = { IslandBridge.clearBanner(); islandExpanded = false },
                     onQuickAction = { action ->
                         islandExpanded = false
@@ -418,4 +501,13 @@ fun VetroOSRoot(activity: Activity) {
 
 private fun openSystem(context: android.content.Context, action: String) {
     runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private fun openConnectivityPanel(context: android.content.Context, kind: String) {
+    val action = when (kind) {
+        "bluetooth" -> if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_BLUETOOTH else SystemSettings.ACTION_BLUETOOTH_SETTINGS
+        else -> if (android.os.Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else SystemSettings.ACTION_WIFI_SETTINGS
+    }
+    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { openSystem(context, if (kind == "bluetooth") SystemSettings.ACTION_BLUETOOTH_SETTINGS else SystemSettings.ACTION_WIFI_SETTINGS) }
 }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.vetro.os"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("vetroVersionCode") as String?)?.toIntOrNull() ?: 8
-        versionName = "19.0.0-Milestone"
+        versionCode = (project.findProperty("vetroVersionCode") as String?)?.toIntOrNull() ?: 9
+        versionName = "24.0.0-GlisseUI"
 
         vectorDrawables {
             useSupportLibrary = true

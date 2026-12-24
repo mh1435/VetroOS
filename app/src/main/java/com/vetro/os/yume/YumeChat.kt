@@ -42,18 +42,35 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Saved locally on device. Keys never leave the phone except to your own Yume server. */
+/** Stored in app-private preferences; the provider key is sent only to the configured Yume server. */
 object YumePrefs {
     private const val FILE = "yume_prefs"
     fun serverUrl(ctx: Context): String =
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("server", "") ?: ""
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("server", "http://127.0.0.1:3000") ?: "http://127.0.0.1:3000"
     fun apiKey(ctx: Context): String =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("key", "") ?: ""
-    fun save(ctx: Context, server: String, key: String) {
+    fun provider(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("provider", "groq") ?: "groq"
+    fun save(ctx: Context, server: String, key: String, provider: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString("server", server.trim().trimEnd('/'))
             .putString("key", key.trim())
+            .putString("provider", provider)
             .apply()
+    }
+    fun loadMessages(ctx: Context): List<YumeMsg> = runCatching {
+        val json = JSONArray(ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("history", "[]"))
+        (0 until json.length()).mapNotNull { i ->
+            val item = json.optJSONObject(i) ?: return@mapNotNull null
+            val role = item.optString("role")
+            val text = item.optString("text")
+            if (role !in setOf("user", "assistant") || text.isBlank()) null else YumeMsg(role, text)
+        }
+    }.getOrDefault(emptyList())
+    fun saveMessages(ctx: Context, messages: List<YumeMsg>) {
+        val json = JSONArray()
+        messages.takeLast(40).forEach { json.put(JSONObject().put("role", it.role).put("text", it.text)) }
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("history", json.toString()).apply()
     }
 }
 
@@ -61,16 +78,18 @@ data class YumeMsg(val role: String, val text: String)
 
 /** Calls Yume server /api/chat (OpenAI-compatible body). No extra deps. */
 object YumeClient {
-    private const val MODEL = "llama-3.1-8b-instant"
-
-    suspend fun chat(serverUrl: String, apiKey: String, history: List<YumeMsg>): String =
+    suspend fun chat(serverUrl: String, apiKey: String, history: List<YumeMsg>, provider: String): String =
         withContext(Dispatchers.IO) {
+            require(serverUrl.startsWith("https://") || serverUrl.startsWith("http://127.0.0.1") || serverUrl.startsWith("http://localhost")) { "Enter an HTTPS server URL or run the Yume server locally at 127.0.0.1:3000." }
+            require(apiKey.isNotBlank()) { "Add your Groq or Hugging Face API key in Yume Setup." }
             val messages = JSONArray()
-            history.forEach {
+            messages.put(JSONObject().put("role", "system").put("content", "You are Yume, the built-in AI assistant inside VetroOS. Be helpful, accurate, clear, and friendly. Give practical answers, ask concise clarifying questions when needed, and never pretend an action was completed when it was not."))
+            history.takeLast(30).forEach {
                 messages.put(JSONObject().put("role", it.role).put("content", it.text))
             }
             val body = JSONObject()
-                .put("model", MODEL)
+                .put("provider", if (provider == "hf") "hf" else "groq")
+                .put("model", if (provider == "hf") "meta-llama/Llama-3.3-70B-Instruct" else "openai/gpt-oss-120b")
                 .put("messages", messages)
                 .put("max_tokens", 512)
                 .toString()
@@ -82,6 +101,7 @@ object YumeClient {
                 readTimeout = 35_000
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Authorization", "Bearer $apiKey")
+                setRequestProperty("Accept", "application/json")
             }
             try {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -89,12 +109,16 @@ object YumeClient {
                 val raw = (if (code < 400) conn.inputStream else conn.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code >= 400) {
-                    val msg = runCatching { JSONObject(raw).getJSONObject("error").getString("message") }
-                        .getOrDefault("Request failed ($code)")
+                    val msg = runCatching {
+                        val err = JSONObject(raw).optJSONObject("error")
+                        err?.optString("message")?.takeIf { !it.isNullOrBlank() } ?: JSONObject(raw).optString("message")
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Yume request failed ($code). Check the server and API key."
                     throw IllegalStateException(msg)
                 }
-                JSONObject(raw).getJSONArray("choices")
-                    .getJSONObject(0).getJSONObject("message").getString("content").trim()
+                val content = JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.optString("content")?.trim().orEmpty()
+                if (content.isBlank()) throw IllegalStateException("Yume returned an empty response. Check the selected model/provider.")
+                content
             } finally {
                 conn.disconnect()
             }
@@ -109,27 +133,34 @@ fun YumeScreen(onBack: () -> Unit) {
 
     var server by remember { mutableStateOf(YumePrefs.serverUrl(ctx)) }
     var key by remember { mutableStateOf(YumePrefs.apiKey(ctx)) }
-    var showSettings by remember { mutableStateOf(server.isBlank()) }
+    var provider by remember { mutableStateOf(YumePrefs.provider(ctx)) }
+    var showSettings by remember { mutableStateOf(server.isBlank() || key.isBlank()) }
 
-    val messages = remember { mutableStateListOf<YumeMsg>() }
+    val messages = remember { mutableStateListOf<YumeMsg>().apply { addAll(YumePrefs.loadMessages(ctx)) } }
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(messages.size) {
+        YumePrefs.saveMessages(ctx, messages.toList())
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
     }
 
     fun send() {
         val text = input.trim()
         if (text.isEmpty() || sending) return
+        if (server.isBlank() || key.isBlank()) {
+            error = "Configure your Yume server URL and provider API key first."
+            showSettings = true
+            return
+        }
         input = ""
         error = null
         messages.add(YumeMsg("user", text))
         sending = true
         scope.launch {
             try {
-                val reply = YumeClient.chat(server, key, messages.toList())
+                val reply = YumeClient.chat(server, key, messages.toList(), provider)
                 messages.add(YumeMsg("assistant", reply))
             } catch (e: Exception) {
                 error = e.message ?: "Yume unreachable"
@@ -155,20 +186,26 @@ fun YumeScreen(onBack: () -> Unit) {
         if (showSettings) {
             OutlinedTextField(
                 value = server, onValueChange = { server = it },
-                label = { Text("Yume server URL (https://...)") },
+                label = { Text("Yume server URL (e.g. https://your-server)") },
                 singleLine = true, modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { provider = "groq" }) { Text(if (provider == "groq") "✓ Groq" else "Groq") }
+                TextButton(onClick = { provider = "hf" }) { Text(if (provider == "hf") "✓ Hugging Face" else "Hugging Face") }
+            }
             OutlinedTextField(
                 value = key, onValueChange = { key = it },
-                label = { Text("Groq API key") },
+                label = { Text(if (provider == "hf") "Hugging Face access token" else "Groq API key") },
                 singleLine = true, modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
             Button(onClick = {
-                YumePrefs.save(ctx, server, key)
+                YumePrefs.save(ctx, server, key, provider)
                 server = server.trim().trimEnd('/')
+                key = key.trim()
                 showSettings = false
+                error = null
             }) { Text("Save") }
             Spacer(Modifier.height(12.dp))
         }
@@ -193,7 +230,7 @@ fun YumeScreen(onBack: () -> Unit) {
             }
         }
 
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(

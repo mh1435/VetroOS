@@ -2,6 +2,7 @@ package com.vetro.os.settings
 
 import android.content.Intent
 import android.provider.Settings
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -64,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vetro.os.design.GlassComponentStyle
 import com.vetro.os.design.GlassSurface
+import com.vetro.os.design.GlisseSegmentedControl
+import com.vetro.os.design.GlisseSlider
+import com.vetro.os.design.GlisseSwitch
 import com.vetro.os.design.IconGlassStyle
 import com.vetro.os.design.IosIconSquircle
 import com.vetro.os.design.LiquidGlassConfig
@@ -99,10 +105,14 @@ fun SettingsScreen(
     onIslandXOffsetChange: (Float) -> Unit = {},
     islandYOffsetDp: Float = 0f,
     onIslandYOffsetChange: (Float) -> Unit = {},
+    brightness: Float = 0.8f,
+    onBrightnessChange: (Float) -> Unit = {},
+    volume: Float = 0.6f,
+    onVolumeChange: (Float) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var airplaneOn by remember { mutableStateOf(false) }
+    var activePanel by remember { mutableStateOf<String?>(null) }
 
     Box(modifier = Modifier.fillMaxSize().background(Color(0xB806070B))) {
         Column(
@@ -165,33 +175,32 @@ fun SettingsScreen(
             // Connectivity inset group matching reference 1000300702.jpg
             OledCard {
                 Column {
-                    OledToggleRow(Icons.Rounded.AirplanemodeActive, VetroPalette.IosOrange, "Airplane Mode", airplaneOn) {
-                        airplaneOn = it
-                        runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) }
+                    OledNavRow(Icons.Rounded.AirplanemodeActive, VetroPalette.IosOrange, "Airplane Mode", "") {
+                        activePanel = "Airplane Mode"
                     }
                     RowDivider()
-                    OledNavRow(Icons.Rounded.Wifi, VetroPalette.IosBlue, "Wi-Fi", "Connected") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                    OledNavRow(Icons.Rounded.Wifi, VetroPalette.IosBlue, "Wi-Fi", "") {
+                        activePanel = "Wi-Fi"
                     }
                     RowDivider()
-                    OledNavRow(Icons.Rounded.Bluetooth, VetroPalette.IosBlue, "Bluetooth", "On") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    OledNavRow(Icons.Rounded.Bluetooth, VetroPalette.IosBlue, "Bluetooth", "") {
+                        activePanel = "Bluetooth"
                     }
                     RowDivider()
-                    OledNavRow(Icons.Rounded.CellTower, VetroPalette.IosGreen, "Cellular", "Active") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) }
+                    OledNavRow(Icons.Rounded.CellTower, VetroPalette.IosGreen, "Cellular", "") {
+                        activePanel = "Mobile Data"
                     }
                     RowDivider()
-                    OledNavRow(Icons.Rounded.WifiTethering, VetroPalette.IosGreen, "Personal Hotspot", "Off") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                    OledNavRow(Icons.Rounded.WifiTethering, VetroPalette.IosGreen, "Personal Hotspot", "") {
+                        activePanel = "Connectivity"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.BatteryStd, VetroPalette.IosGreen, "Battery", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+                        activePanel = "Battery"
                     }
                     RowDivider()
-                    OledNavRow(Icons.Rounded.Public, VetroPalette.IosBlue, "VPN", "Not Connected") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+                    OledNavRow(Icons.Rounded.Public, VetroPalette.IosBlue, "VPN", "") {
+                        activePanel = "VPN"
                     }
                 }
             }
@@ -200,11 +209,11 @@ fun SettingsScreen(
             OledCard {
                 Column {
                     OledNavRow(Icons.Rounded.Home, VetroPalette.IosBlue, "Default Home App", "VetroOS") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                        activePanel = "Default Launcher"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.NotificationsActive, VetroPalette.IosRed, "Dynamic Island Access", "Enable") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                        activePanel = "Notifications"
                     }
                     RowDivider()
                     OledToggleRow(Icons.Rounded.AutoAwesome, VetroPalette.IosPurple, "Always Show Dynamic Island", islandAlwaysOn, onToggleIslandAlwaysOn)
@@ -230,23 +239,23 @@ fun SettingsScreen(
                 }
             }
 
-            // Display, Sound & Personalization (Real Android Settings Intents)
+            // Display, Sound & Personalization (in-app controls)
             OledCard {
                 Column {
                     OledNavRow(Icons.Rounded.Brightness6, VetroPalette.IosBlue, "Display & Brightness", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+                        activePanel = "Display & Brightness"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.VolumeUp, VetroPalette.IosPink, "Sounds & Haptics", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }
+                        activePanel = "Sounds & Haptics"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.Image, VetroPalette.IosTeal, "Wallpaper", "") {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
+                        activePanel = "Wallpaper"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.AccessibilityNew, VetroPalette.IosBlue, "Accessibility", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        activePanel = "Accessibility"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.NotificationsActive, VetroPalette.IosOrange, "Test Dynamic Island", "Tap") {
@@ -255,31 +264,31 @@ fun SettingsScreen(
                 }
             }
 
-            // System & General (Real Android Settings Intents)
+            // System & General (capability-aware in-app panels)
             OledCard {
                 Column {
                     OledNavRow(Icons.Rounded.Apps, VetroPalette.IosIndigo, "Apps & Permissions", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS)) }
+                        activePanel = "Apps & Permissions"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.Storage, VetroPalette.IosGreen, "Storage", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
+                        activePanel = "Storage"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.Schedule, VetroPalette.IosOrange, "Date & Time", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
+                        activePanel = "Date & Time"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.Language, VetroPalette.IosBlue, "Language & Region", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCALE_SETTINGS)) }
+                        activePanel = "Language & Region"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.Code, VetroPalette.IosPurple, "Developer Options", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                        activePanel = "Developer Options"
                     }
                     RowDivider()
                     OledNavRow(Icons.Rounded.Info, VetroPalette.IosBlue, "About Phone", "") {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
+                        activePanel = "About Phone"
                     }
                 }
             }
@@ -312,27 +321,15 @@ fun SettingsScreen(
                         Text("Liquid Glass", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text("Frosted", color = Color(0x99EBEBF5), fontSize = 12.sp)
                     }
-                    Slider(
+                    GlisseSlider(
                         value = glassConfig.tintSlider,
-                        onValueChange = { onUpdateGlass(glassConfig.copy(tintSlider = it)) },
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = VetroPalette.IosBlue, inactiveTrackColor = Color(0x33FFFFFF))
+                        onValueChange = { onUpdateGlass(glassConfig.copy(tintSlider = it)) }
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconGlassStyle.entries.forEach { style ->
-                            val active = glassConfig.iconStyle == style
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (active) VetroPalette.IosBlue else Color(0xFF2C2C2E))
-                                    .iosBounceClick { onUpdateGlass(glassConfig.copy(iconStyle = style)) }
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(style.label, color = Color.White, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-                            }
-                        }
-                    }
+                    GlisseSegmentedControl(
+                        options = IconGlassStyle.entries.map { it.label },
+                        selectedIndex = IconGlassStyle.entries.indexOf(glassConfig.iconStyle).coerceAtLeast(0),
+                        onSelect = { idx -> onUpdateGlass(glassConfig.copy(iconStyle = IconGlassStyle.entries[idx])) }
+                    )
                     OledToggleRow(Icons.Rounded.Layers, VetroPalette.IosBlue, "Reduce Transparency", glassConfig.reduceTransparency) {
                         onUpdateGlass(glassConfig.copy(reduceTransparency = it))
                     }
@@ -368,6 +365,77 @@ fun SettingsScreen(
                 OledNavRow(Icons.Rounded.Info, Color(0xFF8E8E93), "About VetroOS", "v19.0.0") {}
             }
         }
+
+
+    activePanel?.let { panel ->
+        AlertDialog(
+            onDismissRequest = { activePanel = null },
+            title = { Text(panel) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (panel) {
+                        "Display & Brightness" -> {
+                            Text("Adjust the VetroOS display brightness.")
+                            GlisseSlider(value = brightness.coerceIn(0f, 1f), onValueChange = onBrightnessChange)
+                            Text("${(brightness * 100).toInt()}%", color = VetroPalette.IosBlue)
+                            Text("Wallpaper and Liquid Glass appearance are available directly on this Settings screen.", fontSize = 12.sp)
+                        }
+                        "Sounds & Haptics" -> {
+                            Text("Adjust media volume.")
+                            GlisseSlider(value = volume.coerceIn(0f, 1f), onValueChange = onVolumeChange)
+                            Text("${(volume * 100).toInt()}%", color = VetroPalette.IosBlue)
+                            Text("Ringer and notification volumes remain controlled by Android's protected audio policy.", fontSize = 12.sp)
+                        }
+                        "Accessibility" -> {
+                            Text("VetroOS accessibility appearance options")
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Reduce transparency", modifier = Modifier.weight(1f))
+                                GlisseSwitch(checked = glassConfig.reduceTransparency, onCheckedChange = { onUpdateGlass(glassConfig.copy(reduceTransparency = it)) })
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Increase contrast", modifier = Modifier.weight(1f))
+                                GlisseSwitch(checked = glassConfig.increaseContrast, onCheckedChange = { onUpdateGlass(glassConfig.copy(increaseContrast = it)) })
+                            }
+                        }
+                        "Wallpaper" -> Text("Choose a wallpaper from the Wallpaper section on this Settings screen.")
+                        "Default Launcher" -> {
+                            Text("Choose VetroOS as the default Home app in Android.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) } }) { Text("Choose default launcher") }
+                        }
+                        "Notifications" -> {
+                            Text("Android requires explicit notification-listener access before VetroOS can display other apps' notifications and media sessions.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }) { Text("Grant notification access") }
+                        }
+                        "Wi-Fi", "Mobile Data", "Connectivity" -> {
+                            Text("Android blocks apps from silently toggling Wi-Fi and mobile radios. This opens the compact connectivity panel rather than a full settings page.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)) } }) { Text("Open connectivity panel") }
+                        }
+                        "Bluetooth" -> {
+                            Text("Bluetooth changes are protected by Android. Use its compact Bluetooth panel.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_BLUETOOTH else Settings.ACTION_BLUETOOTH_SETTINGS)) } }) { Text("Open Bluetooth panel") }
+                        }
+                        "Airplane Mode" -> {
+                            Text("Android restricts third-party apps from changing airplane mode directly.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) } }) { Text("Manage airplane mode") }
+                        }
+                        "VPN" -> {
+                            Text("VPN connections are managed by Android and the installed VPN provider.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } }) { Text("Manage VPN") }
+                        }
+                        "Battery" -> {
+                            Text("Battery level and charging state are read automatically. Android controls Battery Saver.")
+                            TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) } }) { Text("Battery Saver settings") }
+                        }
+                        "Apps & Permissions" -> Text("App permissions are managed per application by Android. Use Android's app permission manager for protected permission grants.")
+                        "Storage" -> Text("VetroOS does not request broad file access. App storage usage and system cleanup remain managed by Android.")
+                        "Date & Time", "Language & Region", "Developer Options", "About Phone" -> Text("This device-level setting is protected by Android and cannot be changed safely from a third-party launcher. No external settings screen was opened.")
+                        else -> Text("This option is not available as an in-app control on this Android version.")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { activePanel = null }) { Text("Done") } }
+        )
+    }
 
         
 }
@@ -425,10 +493,9 @@ private fun OledToggleRow(icon: ImageVector, iconBg: Color, title: String, check
             Spacer(modifier = Modifier.width(12.dp))
             Text(title, color = Color.White, fontSize = 16.sp)
         }
-        Switch(
+        GlisseSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = VetroPalette.IosGreen)
+            onCheckedChange = onCheckedChange
         )
     }
 }
@@ -457,4 +524,6 @@ private fun IconPackRow(title: String, subtitle: String, selected: Boolean, onCl
         }
         if (selected) Text("Active", color = VetroPalette.IosBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
+
+
 }

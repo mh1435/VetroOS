@@ -389,17 +389,17 @@ fun HomeScreen(
                             onLongClick = { jiggleMode = true }
                         )
                     }
-                    if (dockApps.isEmpty()) {
-                        AppSquircle(
-                            label = "Vetro",
-                            icon = Icons.Rounded.AutoAwesome,
-                            bgColor = Color(0xFF0091FF),
-                            iconTint = Color.White,
-                            jiggle = jiggleMode,
-                            onClick = { onOpenRoute(VetroAppRoute.SETTINGS) },
-                            onLongClick = { jiggleMode = true }
-                        )
-                    }
+                    AppSquircle(
+                        label = "Yume",
+                        icon = Icons.Rounded.AutoAwesome,
+                        bgColor = Color(0xFF9B5DE5),
+                        iconTint = Color.White,
+                        jiggle = jiggleMode,
+                        onClick = { onOpenRoute(VetroAppRoute.YUME) },
+                        onLongClick = { jiggleMode = true },
+                        showLabel = false,
+                        iconSizeDp = 50
+                    )
                 }
             }
         }
@@ -451,7 +451,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 19.0 • 120Hz • $batteryPercent%", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 19.0 • Live system status", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -470,8 +470,7 @@ private fun HomePrimaryPage(
                                 Text("$batteryPercent%", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                        Icon(Icons.Rounded.WbSunny, null, tint = VetroPalette.IosYellow, modifier = Modifier.size(20.dp))
-                        Text("22°", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Light)
+                        Text("HOME", color = VetroPalette.LabelSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                     }
                     // Quick One UI / HyperOS-style Sort pill in Liquid Glass
                     GlassSurface(

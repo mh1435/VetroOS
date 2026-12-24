@@ -82,6 +82,8 @@ class VetroNotificationService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null) return
+        val removedTitle = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        IslandBridge.removeNotification(sbn.packageName, removedTitle)
         if (sbn.key == activeMediaKey) {
             clearMediaCallback()
             IslandBridge.setMedia(null)

@@ -156,6 +156,13 @@ object IslandBridge {
         _latestNotification.value = null
     }
 
+    fun removeNotification(packageName: String, title: String? = null) {
+        _inbox.value = _inbox.value.filterNot { it.packageName == packageName && (title == null || it.title == title) }
+        if (_latestNotification.value?.packageName == packageName && (title == null || _latestNotification.value?.title == title)) {
+            _latestNotification.value = null
+        }
+    }
+
     fun removeFromInbox(id: Long) {
         _inbox.value = _inbox.value.filterNot { it.id == id }
     }

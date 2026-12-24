@@ -52,6 +52,8 @@ import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.CellTower
@@ -116,13 +118,12 @@ fun applyMediaVolume(context: Context, level: Float) {
     }
 }
 
-fun toggleRealTorch(context: Context, enable: Boolean) {
-    runCatching {
-        val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val id = cm.cameraIdList.firstOrNull() ?: return
-        cm.setTorchMode(id, enable)
-    }
+private fun openConnectivityPanel(context: Context) {
+    val action = if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS
+    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
+
 fun dispatchRealMediaKey(context: Context, keyCode: Int) {
     runCatching {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -166,9 +167,6 @@ fun ControlCenterOverlay(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var expandedMedia by remember { mutableStateOf(false) }
-    var hotspotEnabled by remember { mutableStateOf(false) }
-    var vpnEnabled by remember { mutableStateOf(false) }
-    var lowPowerEnabled by remember { mutableStateOf(false) }
     var mediaProgress by remember { mutableFloatStateOf(0.28f) }
 
     Box(
@@ -347,9 +345,9 @@ fun ControlCenterOverlay(
                                         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) } }
                                     )
                                     CcCircle(
-                                        Icons.Rounded.WifiTethering, hotspotEnabled, Color.White, VetroPalette.IosGreen,
-                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); hotspotEnabled = !hotspotEnabled },
-                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } }
+                                        Icons.Rounded.WifiTethering, false, Color.White, VetroPalette.IosGreen,
+                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); openConnectivityPanel(context) },
+                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); openConnectivityPanel(context) }
                                     )
                                 }
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -370,12 +368,12 @@ fun ControlCenterOverlay(
                                             )
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MiniDot(Icons.Rounded.WifiTethering, hotspotEnabled, VetroPalette.IosGreen, Color.White,
-                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); hotspotEnabled = !hotspotEnabled },
-                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } }
+                                            MiniDot(Icons.Rounded.WifiTethering, false, VetroPalette.IosGreen, Color.White,
+                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); openConnectivityPanel(context) },
+                                                onLongClick = { openConnectivityPanel(context) }
                                             )
-                                            MiniDot(Icons.Rounded.Public, vpnEnabled, VetroPalette.IosBlue, Color.White,
-                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vpnEnabled = !vpnEnabled },
+                                            MiniDot(Icons.Rounded.Public, false, VetroPalette.IosBlue, Color.White,
+                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } },
                                                 onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } }
                                             )
                                         }
@@ -477,28 +475,27 @@ fun ControlCenterOverlay(
                         }
                     }
 
-                    // Row 3: Flashlight, QR Scanner, Music Recognition, Screen Record
+                    // Row 3: Flashlight, Camera, Media, Timer
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         BigCircleToggle(Icons.Rounded.FlashlightOn, torchEnabled, VetroPalette.IosBlue, Color.White, Modifier.weight(1f)) {
                             onToggleTorch()
-                            toggleRealTorch(context, !torchEnabled)
                         }
-                        BigCircleToggle(Icons.Rounded.QrCodeScanner, false, Color.White, Color.Black, Modifier.weight(1f)) {
+                        BigCircleToggle(Icons.Rounded.CameraAlt, false, Color.White, Color.Black, Modifier.weight(1f)) {
                             runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA")) }
                         }
                         BigCircleToggle(Icons.Rounded.GraphicEq, false, Color.White, Color.Black, Modifier.weight(1f)) {
                             expandedMedia = true
                         }
-                        BigCircleToggle(Icons.Rounded.FiberManualRecord, false, VetroPalette.IosRed, Color.White, Modifier.weight(1f)) {
+                        BigCircleToggle(Icons.Rounded.Timer, false, VetroPalette.IosRed, Color.White, Modifier.weight(1f)) {
                             onOpenTimer()
                         }
                     }
 
                     // Row 4: Battery / Low Power, Silent
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        BigCircleToggle(Icons.Rounded.BatteryStd, lowPowerEnabled, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
+                        BigCircleToggle(Icons.Rounded.BatteryStd, false, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            lowPowerEnabled = !lowPowerEnabled
+                            runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
                         }
                         BigCircleToggle(Icons.Rounded.NotificationsOff, focusEnabled, VetroPalette.IosRed, Color.White, Modifier.weight(1f), onToggleFocus)
                         BigCircleToggle(Icons.Rounded.Calculate, false, VetroPalette.IosOrange, Color.White, Modifier.weight(1f)) {
