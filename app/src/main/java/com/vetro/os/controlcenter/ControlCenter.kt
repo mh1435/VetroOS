@@ -1,30 +1,28 @@
 package com.vetro.os.controlcenter
 
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
-import com.vetro.os.design.GlassComponentStyle
-import com.vetro.os.island.IslandMedia
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.foundation.Image
 import android.view.KeyEvent
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -43,26 +41,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AirplanemodeActive
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -70,20 +71,24 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,37 +96,55 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vetro.os.design.GlassComponentStyle
 import com.vetro.os.design.GlassSurface
+import com.vetro.os.design.GlisseButton
+import com.vetro.os.design.GlisseButtonSize
+import com.vetro.os.design.GlisseButtonVariant
+import com.vetro.os.design.GlisseSlider
+import com.vetro.os.design.GlisseSurface
 import com.vetro.os.design.VetroPalette
 import com.vetro.os.design.iosBounceClick
+import com.vetro.os.island.IslandMedia
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 fun applyWindowBrightness(activity: Activity?, level: Float) {
     val win = activity?.window ?: return
+    val clamped = level.coerceIn(0.05f, 1f)
     val lp = win.attributes
-    lp.screenBrightness = level.coerceIn(0.05f, 1f)
+    lp.screenBrightness = clamped
     win.attributes = lp
+    // Also persist to real system brightness when WRITE_SETTINGS is granted
+    runCatching {
+        if (Settings.System.canWrite(activity)) {
+            Settings.System.putInt(
+                activity.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS,
+                (clamped * 255f).toInt().coerceIn(5, 255)
+            )
+        }
+    }
 }
 
 fun applyMediaVolume(context: Context, level: Float) {
     runCatching {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        am.setStreamVolume(AudioManager.STREAM_MUSIC, (level.coerceIn(0f, 1f) * max).toInt(), 0)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, (level * max).toInt().coerceIn(0, max), 0)
     }
-}
-
-private fun openConnectivityPanel(context: Context) {
-    val action = if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS
-    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
 
 fun dispatchRealMediaKey(context: Context, keyCode: Int) {
@@ -132,6 +155,113 @@ fun dispatchRealMediaKey(context: Context, keyCode: Int) {
     }
 }
 
+fun toggleRealTorch(context: Context, enabled: Boolean) {
+    runCatching {
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+        val camId = cm.cameraIdList.firstOrNull { id ->
+            val chars = cm.getCameraCharacteristics(id)
+            chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: cm.cameraIdList.firstOrNull() ?: return
+        cm.setTorchMode(camId, enabled)
+    }
+}
+
+fun cycleRealRingerMode(context: Context): Int {
+    val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return AudioManager.RINGER_MODE_NORMAL
+    val next = when (am.ringerMode) {
+        AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_VIBRATE
+        AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_SILENT
+        else -> AudioManager.RINGER_MODE_NORMAL
+    }
+    return runCatching {
+        am.ringerMode = next
+        am.ringerMode
+    }.getOrElse {
+        // Fallback if DND policy blocks SILENT
+        runCatching {
+            val alt = if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
+            am.ringerMode = alt
+            am.ringerMode
+        }.getOrDefault(am.ringerMode)
+    }
+}
+
+fun toggleRealAutoRotate(context: Context, currentLocked: Boolean): Boolean {
+    return runCatching {
+        if (Settings.System.canWrite(context)) {
+            val enableAutoRotate = currentLocked
+            Settings.System.putInt(
+                context.contentResolver,
+                Settings.System.ACCELEROMETER_ROTATION,
+                if (enableAutoRotate) 1 else 0
+            )
+            !enableAutoRotate
+        } else {
+            context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            !currentLocked
+        }
+    }.getOrDefault(!currentLocked)
+}
+
+private fun openConnectivityPanel(context: Context) {
+    runCatching {
+        val intent = if (Build.VERSION.SDK_INT >= 29) {
+            Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+        } else {
+            Intent(Settings.ACTION_WIFI_SETTINGS)
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+private fun openVolumePanel(context: Context) {
+    runCatching {
+        if (Build.VERSION.SDK_INT >= 29) {
+            context.startActivity(Intent(Settings.Panel.ACTION_VOLUME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            am?.adjustVolume(AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
+        }
+    }
+}
+
+private data class LiveSystemStatus(
+    val wifiOn: Boolean = false,
+    val btOn: Boolean = false,
+    val cellularConnected: Boolean = false,
+    val powerSaverOn: Boolean = false,
+    val airplaneOn: Boolean = false,
+    val ringerMode: Int = AudioManager.RINGER_MODE_NORMAL,
+    val batteryPct: Int = 100,
+    val isCharging: Boolean = false
+)
+
+private fun readLiveSystemStatus(context: Context): LiveSystemStatus {
+    val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+
+    val wifiOn = runCatching { wm?.isWifiEnabled == true }.getOrDefault(false)
+    val btOn = runCatching {
+        @Suppress("DEPRECATION")
+        BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
+    }.getOrDefault(false)
+    val cellOn = runCatching {
+        val net = cm?.activeNetwork ?: return@runCatching false
+        cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    }.getOrDefault(false)
+    val powerSave = runCatching { pm?.isPowerSaveMode == true }.getOrDefault(false)
+    val airplane = runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+    }.getOrDefault(false)
+    val ringer = runCatching { am?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL }.getOrDefault(AudioManager.RINGER_MODE_NORMAL)
+    val pct = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100 }.getOrDefault(100)
+    val charging = runCatching { bm?.isCharging == true }.getOrDefault(false)
+
+    return LiveSystemStatus(wifiOn, btOn, cellOn, powerSave, airplane, ringer, pct.coerceIn(0, 100), charging)
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -166,19 +296,34 @@ fun ControlCenterOverlay(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    var expandedMedia by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+
+    var sysStatus by remember { mutableStateOf(readLiveSystemStatus(context)) }
     var mediaProgress by remember { mutableFloatStateOf(0.28f) }
+    var ringerMode by remember { mutableIntStateOf(sysStatus.ringerMode) }
+
+    LaunchedEffect(Unit) {
+        sysStatus = readLiveSystemStatus(context)
+        ringerMode = sysStatus.ringerMode
+    }
+
+    val effectiveWifi = sysStatus.wifiOn || wifiEnabled
+    val effectiveBt = sysStatus.btOn || bluetoothEnabled
+    val effectiveCell = sysStatus.cellularConnected || cellularEnabled
+    val effectiveAirplane = sysStatus.airplaneOn || airplaneEnabled
+    val effectivePowerSave = sysStatus.powerSaverOn
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x8806080E))
-            .clickable { if (expandedMedia) expandedMedia = false else onDismiss() }
+            .background(Color(0xAD05070C))
+            .clickable { onDismiss() }
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Top + and Power icons matching reference screenshot
+        // Top Glisse glass controls (+ Settings, Page label, Close)
         Row(
             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,6 +338,17 @@ fun ControlCenterOverlay(
                     Icon(Icons.Rounded.Add, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(22.dp))
                 }
             }
+            Text(
+                text = when (pagerState.currentPage) {
+                    0 -> "Controls"
+                    1 -> "Now Playing"
+                    2 -> "Quick Tools"
+                    else -> "Connectivity"
+                },
+                color = Color(0xCCFFFFFF),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
             GlassSurface(
                 shape = CircleShape,
                 style = GlassComponentStyle.CLEAR,
@@ -204,308 +360,478 @@ fun ControlCenterOverlay(
             }
         }
 
-        // Right-edge vertical micro-icon strip matching iOS 26/27 Control Center
+        // ALL 4 right-edge micro-icons — tap or scroll vertically between all 4 pages!
         Column(
             modifier = Modifier.align(Alignment.CenterEnd),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
+            val icons = listOf(
                 Icons.Rounded.Favorite,
-                null,
-                tint = if (!expandedMedia) Color.White else Color(0x55FFFFFF),
-                modifier = Modifier.size(16.dp).clickable { expandedMedia = false }
-            )
-            Icon(
                 Icons.Rounded.MusicNote,
-                null,
-                tint = if (expandedMedia) Color.White else Color(0x55FFFFFF),
-                modifier = Modifier.size(17.dp).clickable { expandedMedia = true }
+                Icons.Rounded.Apps,
+                Icons.Rounded.CellTower
             )
-            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0x44FFFFFF)))
-            Icon(Icons.Rounded.CellTower, null, tint = Color(0x55FFFFFF), modifier = Modifier.size(16.dp))
+            icons.forEachIndexed { idx, icon ->
+                val selected = pagerState.currentPage == idx
+                val tint by animateColorAsState(
+                    if (selected) Color.White else Color(0x52FFFFFF),
+                    tween(160),
+                    label = "ccRailTint$idx"
+                )
+                val scale by animateFloatAsState(
+                    if (selected) 1.24f else 0.94f,
+                    spring(dampingRatio = 0.65f, stiffness = 560f),
+                    label = "ccRailScale$idx"
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(CircleShape)
+                        .background(if (selected) Color(0x38FFFFFF) else Color.Transparent)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            scope.launch { pagerState.animateScrollToPage(idx) }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+                }
+            }
         }
 
-        AnimatedContent(
-            targetState = expandedMedia,
-            transitionSpec = {
-                (fadeIn(tween(200)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.70f))) togetherWith
-                    (fadeOut(tween(150)) + scaleOut(targetScale = 0.92f))
-            },
-            label = "ccMediaExpand",
-            modifier = Modifier.align(Alignment.Center).padding(end = 26.dp)
-        ) { showMedia ->
-            if (showMedia) {
-                // Full-screen floating Media Player card (matching 1000300674.jpg)
-                GlassSurface(
-                    shape = RoundedCornerShape(38.dp),
-                    style = GlassComponentStyle.REGULAR_LARGE,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = false) {}
-                ) {
-                    Box(modifier = Modifier.padding(24.dp)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(250.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0xFF2C2C2E)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val bmp = activeMedia?.albumArt
-                            if (bmp != null) {
-                                Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            } else {
-                                Icon(Icons.Rounded.MusicNote, null, tint = Color(0x66FFFFFF), modifier = Modifier.size(72.dp))
-                            }
-                        }
+        // Real Apple-style VerticalPager across ALL 4 pages
+        VerticalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 52.dp, bottom = 10.dp, end = 34.dp),
+            pageSpacing = 18.dp
+        ) { page ->
+            val offset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+            val pageScale = 1f - (0.07f * offset)
+            val pageAlpha = 1f - (0.38f * offset)
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column {
-                                Text(if (isPlaying) trackTitle else "Not Playing", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (isPlaying) artist else "Tap Play", color = Color(0xB3EBEBF5), fontSize = 13.sp, maxLines = 1)
-                            }
-                            Icon(Icons.Rounded.Cast, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(22.dp))
-                        }
-
-                        Slider(
-                            value = if (activeMedia != null && activeMedia.durationMs > 0L) (activeMedia.positionMs.toFloat() / activeMedia.durationMs).coerceIn(0f, 1f) else mediaProgress,
-                            onValueChange = { f -> if (activeMedia != null && activeMedia.durationMs > 0L) activeMedia.onSeekTo?.invoke((f * activeMedia.durationMs).toLong()) else mediaProgress = f },
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = Color.White,
-                                inactiveTrackColor = Color(0x40FFFFFF)
-                            )
-                        )
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.SkipPrevious, null, tint = Color(0xEEFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
-                            Icon(
-                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                null,
-                                tint = Color.White,
-                                modifier = Modifier.size(52.dp).iosBounceClick { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); onTogglePlay() }
-                            )
-                            Icon(Icons.Rounded.SkipNext, null, tint = Color(0xEEFFFFFF), modifier = Modifier.size(38.dp).iosBounceClick { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) })
-                        }
-
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Rounded.VolumeUp, null, tint = Color(0x88FFFFFF), modifier = Modifier.size(18.dp))
-                            Slider(
-                                value = volume,
-                                onValueChange = onVolumeChange,
-                                modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color.White,
-                                    activeTrackColor = Color.White,
-                                    inactiveTrackColor = Color(0x40FFFFFF)
-                                )
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0x33FFFFFF))
-                                .iosBounceClick { expandedMedia = false }
-                                .padding(horizontal = 20.dp, vertical = 9.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Rounded.Cast, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Text("AirPlay • Back", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = pageScale
+                        scaleY = pageScale
+                        alpha = pageAlpha
                     }
-                    }
-                }
-            } else {
-                // Exact iOS 26/27 Control Center Grid (matching 1000300713.jpg)
-                Column(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = false) {},
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Row 1: Connectivity Cluster + Now Playing Card
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(162.dp)
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(Color(0xA61A1A1E))
-                                .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
-                                .padding(14.dp)
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                when (page) {
+                    // ---------- PAGE 0: Main Controls ----------
+                    0 -> Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(152.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CcCircle(
-                                        Icons.Rounded.AirplanemodeActive, airplaneEnabled, Color.White, VetroPalette.IosOrange,
-                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleAirplane() },
-                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)) } }
-                                    )
-                                    CcCircle(
-                                        Icons.Rounded.WifiTethering, false, Color.White, VetroPalette.IosGreen,
-                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); openConnectivityPanel(context) },
-                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); openConnectivityPanel(context) }
-                                    )
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    CcCircle(
-                                        Icons.Rounded.Wifi, wifiEnabled, Color.White, VetroPalette.IosBlue,
-                                        onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleWifi() },
-                                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MiniDot(Icons.Rounded.CellTower, cellularEnabled, VetroPalette.IosGreen, Color.White,
-                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleCellular() },
-                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)) } }
-                                            )
-                                            MiniDot(Icons.Rounded.Bluetooth, bluetoothEnabled, Color.White, VetroPalette.IosBlue,
-                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleBluetooth() },
-                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } }
-                                            )
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            MiniDot(Icons.Rounded.WifiTethering, false, VetroPalette.IosGreen, Color.White,
-                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); openConnectivityPanel(context) },
-                                                onLongClick = { openConnectivityPanel(context) }
-                                            )
-                                            MiniDot(Icons.Rounded.Public, false, VetroPalette.IosBlue, Color.White,
-                                                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } },
-                                                onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Now Playing card — tap to expand!
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(162.dp)
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(Color(0xA61A1A1E))
-                                .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(32.dp))
-                                .clickable { expandedMedia = true }
-                                .padding(14.dp)
-                        ) {
-                            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                                    Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x44FFFFFF)), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.MusicNote, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(24.dp))
-                                    }
-                                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Cast, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                                Text(
-                                    text = if (isPlaying) trackTitle else "Not Playing",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.SkipPrevious, null, tint = Color(0xAAFFFFFF), modifier = Modifier.size(24.dp))
-                                    Icon(
-                                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(30.dp).iosBounceClick { onTogglePlay() }
-                                    )
-                                    Icon(Icons.Rounded.SkipNext, null, tint = Color(0xAAFFFFFF), modifier = Modifier.size(24.dp))
-                                }
-                            }
-                        }
-                    }
-
-                    // Row 2: Rotation Lock + Mirroring + Focus + Tall Vertical Brightness & Volume Sliders
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                BigCircleToggle(
-                                    icon = Icons.Rounded.ScreenRotation,
-                                    active = rotationLocked,
-                                    activeBg = Color.White,
-                                    activeTint = VetroPalette.IosRed,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = onToggleRotation
-                                )
-                                BigCircleToggle(
-                                    icon = Icons.Rounded.Cast,
-                                    active = false,
-                                    activeBg = Color.White,
-                                    activeTint = VetroPalette.IosBlue,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    runCatching { context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS)) }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(72.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (focusEnabled) Color.White else Color(0xE0262629))
-                                    .border(0.8.dp, Color(0x28FFFFFF), RoundedCornerShape(999.dp))
-                                    .iosBounceClick { onToggleFocus() }
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            GlisseSurface(
+                                shape = RoundedCornerShape(32.dp),
+                                frost = 0.45f,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
                             ) {
-                                Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(if (focusEnabled) VetroPalette.IosPurple else Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.DarkMode, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        CcCircle(Icons.Rounded.AirplanemodeActive, effectiveAirplane, VetroPalette.IosOrange, Color.White, {
+                                            onToggleAirplane()
+                                            runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                        })
+                                        CcCircle(Icons.Rounded.WifiTethering, false, VetroPalette.IosGreen, Color.White, {
+                                            openConnectivityPanel(context)
+                                        })
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        CcCircle(Icons.Rounded.Wifi, effectiveWifi, VetroPalette.IosBlue, Color.White, {
+                                            onToggleWifi()
+                                            openConnectivityPanel(context)
+                                        })
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                MiniDot(Icons.Rounded.CellTower, effectiveCell, VetroPalette.IosGreen, Color.White) {
+                                                    onToggleCellular(); openConnectivityPanel(context)
+                                                }
+                                                MiniDot(Icons.Rounded.Bluetooth, effectiveBt, VetroPalette.IosBlue, Color.White) {
+                                                    onToggleBluetooth()
+                                                    runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                                }
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                MiniDot(Icons.Rounded.Public, false, VetroPalette.IosBlue, Color.White) {
+                                                    runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                                }
+                                                MiniDot(Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black) {
+                                                    runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
-                                Text(
-                                    text = if (focusEnabled) "DND" else "Focus",
-                                    color = if (focusEnabled) Color.Black else Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
+                            }
+
+                            GlisseSurface(
+                                shape = RoundedCornerShape(32.dp),
+                                frost = 0.45f,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .iosBounceClick { scope.launch { pagerState.animateScrollToPage(1) } }
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                        Box(
+                                            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x44FFFFFF)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            val art = activeMedia?.albumArt
+                                            if (art != null) Image(art.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                            else Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        }
+                                        Icon(Icons.Rounded.Cast, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(18.dp))
+                                    }
+                                    Column {
+                                        Text(
+                                            if (activeMedia != null || isPlaying) trackTitle else "Not Playing",
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            if (activeMedia != null || isPlaying) artist else "Tap to expand",
+                                            color = Color(0xB3EBEBF5),
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(20.dp).clickable {
+                                            if (activeMedia?.onPrevious != null) activeMedia.onPrevious.invoke()
+                                            else dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                                        })
+                                        Icon(if (activeMedia?.isPlaying ?: isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(26.dp).clickable {
+                                            if (activeMedia?.onPlayPause != null) activeMedia.onPlayPause.invoke()
+                                            else { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); onTogglePlay() }
+                                        })
+                                        Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(20.dp).clickable {
+                                            if (activeMedia?.onNext != null) activeMedia.onNext.invoke()
+                                            else dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+                                        })
+                                    }
+                                }
+                            }
+                        }
+
+                        // Row 2: Rotation/Cast/Focus + Brightness & Volume real pill sliders
+                        Row(modifier = Modifier.fillMaxWidth().height(152.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    BigCircleToggle(Icons.Rounded.ScreenRotation, rotationLocked, Color.White, VetroPalette.IosRed, Modifier.weight(1f).fillMaxHeight()) {
+                                        toggleRealAutoRotate(context, rotationLocked)
+                                        onToggleRotation()
+                                    }
+                                    BigCircleToggle(Icons.Rounded.Cast, false, VetroPalette.IosBlue, Color.White, Modifier.weight(1f).fillMaxHeight()) {
+                                        runCatching { context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    }
+                                }
+                                GlisseSurface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    frost = 0.45f,
+                                    modifier = Modifier.fillMaxWidth().weight(1f).iosBounceClick {
+                                        ringerMode = cycleRealRingerMode(context)
+                                        onToggleFocus()
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(34.dp).clip(CircleShape).background(if (focusEnabled || ringerMode != AudioManager.RINGER_MODE_NORMAL) VetroPalette.IosIndigo else Color(0x33FFFFFF)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Rounded.DarkMode, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                        }
+                                        Text(
+                                            when (ringerMode) {
+                                                AudioManager.RINGER_MODE_SILENT -> "Silent"
+                                                AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                                                else -> if (focusEnabled) "Focus On" else "Sound"
+                                            },
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            Row(modifier = Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                VerticalPillSlider(
+                                    value = brightness,
+                                    icon = Icons.Rounded.BrightnessHigh,
+                                    activeIconColor = VetroPalette.IosOrange,
+                                    onValueChange = onBrightnessChange,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                VerticalPillSlider(
+                                    value = volume,
+                                    icon = Icons.Rounded.VolumeUp,
+                                    activeIconColor = VetroPalette.IosBlue,
+                                    onValueChange = onVolumeChange,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
 
-                        Row(modifier = Modifier.weight(1f).height(160.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            VerticalPillSlider(brightness, Icons.Rounded.BrightnessHigh, VetroPalette.IosOrange, onBrightnessChange, Modifier.weight(1f))
-                            VerticalPillSlider(volume, Icons.Rounded.VolumeUp, VetroPalette.IosBlue, onVolumeChange, Modifier.weight(1f))
+                        // Row 3: Torch / Camera / Media / Timer
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BigCircleToggle(Icons.Rounded.FlashlightOn, torchEnabled, Color.White, VetroPalette.IosBlue, Modifier.weight(1f)) {
+                                onToggleTorch()
+                                toggleRealTorch(context, !torchEnabled)
+                            }
+                            BigCircleToggle(Icons.Rounded.QrCodeScanner, false, Color.White, Color.Black, Modifier.weight(1f)) {
+                                runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                            BigCircleToggle(Icons.Rounded.GraphicEq, false, VetroPalette.IosPink, Color.White, Modifier.weight(1f)) {
+                                scope.launch { pagerState.animateScrollToPage(1) }
+                            }
+                            BigCircleToggle(Icons.Rounded.Timer, false, VetroPalette.IosOrange, Color.White, Modifier.weight(1f)) {
+                                onDismiss(); onOpenTimer()
+                            }
+                        }
+
+                        // Row 4: Battery Saver / Ringer / Calculator / Settings
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BigCircleToggle(Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                            BigCircleToggle(
+                                if (ringerMode == AudioManager.RINGER_MODE_NORMAL) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                ringerMode != AudioManager.RINGER_MODE_NORMAL,
+                                VetroPalette.IosRed,
+                                Color.White,
+                                Modifier.weight(1f)
+                            ) {
+                                ringerMode = cycleRealRingerMode(context)
+                            }
+                            BigCircleToggle(Icons.Rounded.Calculate, false, VetroPalette.IosOrange, Color.White, Modifier.weight(1f)) {
+                                onDismiss(); onOpenCalculator()
+                            }
+                            BigCircleToggle(Icons.Rounded.Settings, false, VetroPalette.IosBlue, Color.White, Modifier.weight(1f)) {
+                                onDismiss(); onOpenSettings()
+                            }
                         }
                     }
 
-                    // Row 3: Flashlight, Camera, Media, Timer
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        BigCircleToggle(Icons.Rounded.FlashlightOn, torchEnabled, VetroPalette.IosBlue, Color.White, Modifier.weight(1f)) {
-                            onToggleTorch()
-                        }
-                        BigCircleToggle(Icons.Rounded.CameraAlt, false, Color.White, Color.Black, Modifier.weight(1f)) {
-                            runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA")) }
-                        }
-                        BigCircleToggle(Icons.Rounded.GraphicEq, false, Color.White, Color.Black, Modifier.weight(1f)) {
-                            expandedMedia = true
-                        }
-                        BigCircleToggle(Icons.Rounded.Timer, false, VetroPalette.IosRed, Color.White, Modifier.weight(1f)) {
-                            onOpenTimer()
+                    // ---------- PAGE 1: Full Glisse Media Player ----------
+                    1 -> GlisseSurface(
+                        shape = RoundedCornerShape(36.dp),
+                        frost = 0.56f,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF1F2026)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val bmp = activeMedia?.albumArt
+                                if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                else Icon(Icons.Rounded.MusicNote, null, tint = Color(0x66FFFFFF), modifier = Modifier.size(68.dp))
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        if (activeMedia != null || isPlaying) trackTitle else "Not Playing",
+                                        color = Color.White,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        if (activeMedia != null || isPlaying) artist else "Start music in any app",
+                                        color = VetroPalette.LabelSecondary,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(Icons.Rounded.Cast, null, tint = Color.White, modifier = Modifier.size(22.dp).clickable { openVolumePanel(context) })
+                            }
+                            GlisseSlider(
+                                value = if (activeMedia != null && activeMedia.durationMs > 0L) (activeMedia.positionMs.toFloat() / activeMedia.durationMs.toFloat()).coerceIn(0f, 1f) else mediaProgress,
+                                onValueChange = { f ->
+                                    mediaProgress = f
+                                    if (activeMedia != null && activeMedia.durationMs > 0L) {
+                                        activeMedia.onSeekTo?.invoke((f * activeMedia.durationMs).toLong())
+                                    }
+                                },
+                                accentColor = Color.White
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp).iosBounceClick {
+                                    if (activeMedia?.onPrevious != null) activeMedia.onPrevious.invoke()
+                                    else dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                                })
+                                Box(
+                                    modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0x33FFFFFF)).iosBounceClick {
+                                        if (activeMedia?.onPlayPause != null) activeMedia.onPlayPause.invoke()
+                                        else { dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); onTogglePlay() }
+                                    },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(if (activeMedia?.isPlaying ?: isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                                }
+                                Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp).iosBounceClick {
+                                    if (activeMedia?.onNext != null) activeMedia.onNext.invoke()
+                                    else dispatchRealMediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+                                })
+                            }
+                            GlisseButton(
+                                text = "Volume Output",
+                                onClick = { openVolumePanel(context) },
+                                variant = GlisseButtonVariant.GLASS,
+                                size = GlisseButtonSize.MD,
+                                tint = Color.White
+                            )
                         }
                     }
 
-                    // Row 4: Battery / Low Power, Silent
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        BigCircleToggle(Icons.Rounded.BatteryStd, false, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
+                    // ---------- PAGE 2: Quick Tools & Utilities ----------
+                    2 -> Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Quick Tools", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            QuickToolCard(Icons.Rounded.FlashlightOn, "Torch", if (torchEnabled) "On" else "Off", torchEnabled, VetroPalette.IosYellow, Modifier.weight(1f)) {
+                                onToggleTorch(); toggleRealTorch(context, !torchEnabled)
+                            }
+                            QuickToolCard(Icons.Rounded.CameraAlt, "Camera", "Launch", false, VetroPalette.IosBlue, Modifier.weight(1f)) {
+                                runCatching { context.startActivity(Intent("android.media.action.STILL_IMAGE_CAMERA").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
                         }
-                        BigCircleToggle(Icons.Rounded.NotificationsOff, focusEnabled, VetroPalette.IosRed, Color.White, Modifier.weight(1f), onToggleFocus)
-                        BigCircleToggle(Icons.Rounded.Calculate, false, VetroPalette.IosOrange, Color.White, Modifier.weight(1f)) {
-                            onDismiss(); onOpenCalculator()
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            QuickToolCard(Icons.Rounded.Calculate, "Calculator", "Open", false, VetroPalette.IosOrange, Modifier.weight(1f)) {
+                                onDismiss(); onOpenCalculator()
+                            }
+                            QuickToolCard(Icons.Rounded.Timer, "Timer", "Open", false, VetroPalette.IosOrange, Modifier.weight(1f)) {
+                                onDismiss(); onOpenTimer()
+                            }
                         }
-                        BigCircleToggle(Icons.Rounded.Settings, false, VetroPalette.IosBlue, Color.White, Modifier.weight(1f)) {
-                            onDismiss(); onOpenSettings()
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            QuickToolCard(Icons.Rounded.VolumeUp, "Volume UI", "Panel", false, VetroPalette.IosTeal, Modifier.weight(1f)) {
+                                openVolumePanel(context)
+                            }
+                            QuickToolCard(Icons.Rounded.Settings, "Vetro", "Settings", false, VetroPalette.IosBlue, Modifier.weight(1f)) {
+                                onDismiss(); onOpenSettings()
+                            }
                         }
+                    }
+
+                    // ---------- PAGE 3: Live Connectivity & System Status ----------
+                    else -> Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Connectivity", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            GlisseButton("Refresh", {
+                                sysStatus = readLiveSystemStatus(context)
+                                ringerMode = sysStatus.ringerMode
+                            }, variant = GlisseButtonVariant.GLASS, size = GlisseButtonSize.SM, tint = Color.White)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            QuickToolCard(Icons.Rounded.Wifi, "Wi-Fi", if (effectiveWifi) "On" else "Off", effectiveWifi, VetroPalette.IosBlue, Modifier.weight(1f)) {
+                                openConnectivityPanel(context)
+                            }
+                            QuickToolCard(Icons.Rounded.Bluetooth, "Bluetooth", if (effectiveBt) "On" else "Off", effectiveBt, VetroPalette.IosBlue, Modifier.weight(1f)) {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            QuickToolCard(Icons.Rounded.CellTower, "Cellular", if (effectiveCell) "Active" else "Standby", effectiveCell, VetroPalette.IosGreen, Modifier.weight(1f)) {
+                                openConnectivityPanel(context)
+                            }
+                            QuickToolCard(Icons.Rounded.AirplanemodeActive, "Airplane", if (effectiveAirplane) "On" else "Off", effectiveAirplane, VetroPalette.IosOrange, Modifier.weight(1f)) {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            QuickToolCard(Icons.Rounded.BatteryStd, "Battery", "${sysStatus.batteryPct}%${if (sysStatus.isCharging) " ⚡" else ""}", sysStatus.isCharging, VetroPalette.IosGreen, Modifier.weight(1f)) {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                            QuickToolCard(
+                                if (ringerMode == AudioManager.RINGER_MODE_NORMAL) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                "Sound",
+                                when (ringerMode) {
+                                    AudioManager.RINGER_MODE_SILENT -> "Silent"
+                                    AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+                                    else -> "Ring"
+                                },
+                                ringerMode != AudioManager.RINGER_MODE_NORMAL,
+                                VetroPalette.IosRed,
+                                Modifier.weight(1f)
+                            ) {
+                                ringerMode = cycleRealRingerMode(context)
+                            }
+                        }
+                        Text(
+                            "Android 10+ requires the compact Internet panel for Wi-Fi/Cellular toggles. Volume, Ringer, Auto-Rotate, and Torch work directly.",
+                            color = Color(0x88EBEBF5),
+                            fontSize = 11.sp
+                        )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickToolCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    active: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    GlisseSurface(
+        shape = RoundedCornerShape(24.dp),
+        frost = if (active) 0.70f else 0.42f,
+        modifier = modifier.height(92.dp).iosBounceClick(onClick)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(if (active) accent else Color(0x33FFFFFF)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Column {
+                Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(subtitle, color = VetroPalette.LabelSecondary, fontSize = 11.sp, maxLines = 1)
             }
         }
     }
@@ -514,18 +840,18 @@ fun ControlCenterOverlay(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CcCircle(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
-    val bg by animateColorAsState(if (active) activeBg else Color(0x2CFFFFFF), tween(160), label = "ccBg")
+    val bg by animateColorAsState(if (active) activeBg else Color(0x2EFFFFFF), tween(160), label = "ccBg")
     val tint by animateColorAsState(if (active) activeTint else Color.White, tween(160), label = "ccTint")
     Box(
         modifier = Modifier
-            .size(56.dp)
+            .size(54.dp)
             .clip(CircleShape)
             .background(bg)
-            .border(0.8.dp, Color(if (active) 0x55FFFFFF else 0x33FFFFFF), CircleShape)
+            .border(0.8.dp, Color(if (active) 0x66FFFFFF else 0x33FFFFFF), CircleShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(23.dp))
     }
 }
 
@@ -534,13 +860,13 @@ private fun CcCircle(icon: ImageVector, active: Boolean, activeBg: Color, active
 private fun MiniDot(icon: ImageVector, active: Boolean, activeBg: Color, activeTint: Color, onClick: () -> Unit, onLongClick: () -> Unit = {}) {
     Box(
         modifier = Modifier
-            .size(26.dp)
+            .size(25.dp)
             .clip(CircleShape)
             .background(if (active) activeBg else Color(0x2EFFFFFF))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(14.dp))
+        Icon(icon, null, tint = if (active) activeTint else Color.White, modifier = Modifier.size(13.dp))
     }
 }
 
@@ -557,20 +883,18 @@ private fun BigCircleToggle(
     val tint by animateColorAsState(if (active) activeTint else Color.White, tween(170), label = "bigTint")
     Box(
         modifier = modifier
-            .height(72.dp)
+            .height(68.dp)
             .clip(CircleShape)
             .background(bg)
             .border(
                 width = 0.9.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x44FFFFFF))
-                ),
+                brush = Brush.linearGradient(colors = listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x44FFFFFF))),
                 shape = CircleShape
             )
             .iosBounceClick(onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -592,14 +916,12 @@ private fun VerticalPillSlider(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .clip(RoundedCornerShape(32.dp))
+            .clip(RoundedCornerShape(30.dp))
             .background(Color(0x661C1C22))
             .border(
                 width = 0.9.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x44FFFFFF))
-                ),
-                shape = RoundedCornerShape(32.dp)
+                brush = Brush.linearGradient(colors = listOf(Color(0x66FFFFFF), Color(0x18FFFFFF), Color(0x44FFFFFF))),
+                shape = RoundedCornerShape(30.dp)
             )
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
@@ -625,18 +947,7 @@ private fun VerticalPillSlider(
             icon,
             null,
             tint = if (smoothValue > 0.22f) activeIconColor else Color.White,
-            modifier = Modifier.padding(bottom = 18.dp).size(24.dp)
+            modifier = Modifier.padding(bottom = 16.dp).size(22.dp)
         )
-    }
-}
-
-fun toggleRealTorch(context: Context, enabled: Boolean) {
-    runCatching {
-        val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
-        val camId = cm.cameraIdList.firstOrNull { id ->
-            val chars = cm.getCameraCharacteristics(id)
-            chars.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: cm.cameraIdList.firstOrNull() ?: return
-        cm.setTorchMode(camId, enabled)
     }
 }

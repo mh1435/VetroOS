@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import com.vetro.os.design.GlisseSurface
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -242,7 +245,7 @@ fun HomeScreen(
                 if (page == 0) {
                     HomePrimaryPage(
                         coreApps = coreVetroApps,
-                        deviceApps = visibleSortedApps.take(10),
+                        deviceApps = visibleSortedApps.take((16 - coreVetroApps.size).coerceAtLeast(0)),
                         useCustomIconPack = useCustomIconPack,
                         jiggleMode = jiggleMode,
                         sortMode = sortMode,
@@ -451,7 +454,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 19.0 • Live system status", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 25.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -544,6 +547,7 @@ private fun AppSquircle(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .fillMaxWidth()
             .graphicsLayer { rotationZ = angle }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
@@ -551,8 +555,18 @@ private fun AppSquircle(
             Icon(icon, label, tint = when (cfg.iconStyle) { IconGlassStyle.DARK -> bgColor; IconGlassStyle.TINTED -> VetroPalette.IosTeal; else -> iconTint }, modifier = Modifier.size((iconSizeDp / 2).dp))
         }
         if (showLabel) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = Shadow(color = Color(0xAA000000), offset = Offset(0f, 1.5f), blurRadius = 4f)))
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                label,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().height(16.dp),
+                style = TextStyle(shadow = Shadow(color = Color(0xCC000000), offset = Offset(0f, 1.5f), blurRadius = 4f))
+            )
         }
     }
 }
@@ -594,10 +608,10 @@ private fun RealAppSquircle(
         }
     }
 
-    Box(contentAlignment = Alignment.TopEnd) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
+            modifier = Modifier.fillMaxWidth()
                 .graphicsLayer { rotationZ = angle }
                 .combinedClickable(onClick = { if (jiggle && onHide != null) onHide() else onClick() }, onLongClick = { showMenu = true })
         ) {
@@ -783,7 +797,7 @@ private fun SpotlightOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xB8080A10))
+            .background(Color(0xDD07090F))
             .clickable { onClose() }
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -820,8 +834,8 @@ private fun SpotlightOverlay(
                         Text("Applications", color = Color(0x99EBEBF5), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text("${coreHits.size + devHits.size} found", color = Color(0x77EBEBF5), fontSize = 11.sp)
                     }
-                    GlassSurface(shape = RoundedCornerShape(22.dp), darkBase = true, style = GlassComponentStyle.APP_LIBRARY) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlisseSurface(shape = RoundedCornerShape(24.dp), frost = 0.78f, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp).heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             coreHits.take(3).forEach { app ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onSelectCore(app) }.padding(horizontal = 10.dp, vertical = 7.dp),
