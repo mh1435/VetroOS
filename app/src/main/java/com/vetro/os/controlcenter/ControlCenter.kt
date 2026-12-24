@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -360,37 +362,107 @@ fun ControlCenterOverlay(
             }
         }
 
-        // ALL 4 right-edge micro-icons — tap or scroll vertically between all 4 pages!
-        Column(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            val icons = listOf(
+        // ALL 4 right-edge micro-icons — tap OR scroll/scrub vertically to flip pages with Apple-style pop-out & shift-left!
+        var railHeightPx by remember { mutableFloatStateOf(1f) }
+        var railScrubbing by remember { mutableStateOf(false) }
+        var railActiveIdx by remember { mutableIntStateOf(pagerState.currentPage) }
+        LaunchedEffect(pagerState.currentPage, railScrubbing) {
+            if (!railScrubbing) railActiveIdx = pagerState.currentPage
+        }
+        val railIcons = remember {
+            listOf(
                 Icons.Rounded.Favorite,
                 Icons.Rounded.MusicNote,
                 Icons.Rounded.Apps,
                 Icons.Rounded.CellTower
             )
-            icons.forEachIndexed { idx, icon ->
-                val selected = pagerState.currentPage == idx
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .onSizeChanged { if (it.height > 0) railHeightPx = it.height.toFloat() }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { startOffset ->
+                            railScrubbing = true
+                            val frac = (startOffset.y / railHeightPx).coerceIn(0f, 1f)
+                            val target = (frac * (railIcons.size - 1)).roundToInt().coerceIn(0, railIcons.size - 1)
+                            if (target != railActiveIdx) {
+                                railActiveIdx = target
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                scope.launch { pagerState.animateScrollToPage(target) }
+                            }
+                        },
+                        onDragEnd = { railScrubbing = false },
+                        onDragCancel = { railScrubbing = false },
+                        onVerticalDrag = { change, _ ->
+                            change.consume()
+                            val frac = (change.position.y / railHeightPx).coerceIn(0f, 1f)
+                            val target = (frac * (railIcons.size - 1)).roundToInt().coerceIn(0, railIcons.size - 1)
+                            if (target != railActiveIdx) {
+                                railActiveIdx = target
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                scope.launch { pagerState.animateScrollToPage(target) }
+                            }
+                        }
+                    )
+                }
+                .padding(vertical = 8.dp, horizontal = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            railIcons.forEachIndexed { idx, icon ->
+                val activeIdx = if (railScrubbing) railActiveIdx else pagerState.currentPage
+                val dist = abs(activeIdx - idx)
+                val selected = dist == 0
+                val targetScale = when {
+                    railScrubbing && selected -> 1.38f
+                    railScrubbing && dist == 1 -> 1.10f
+                    selected -> 1.22f
+                    else -> 0.92f
+                }
+                val targetOffsetX = when {
+                    railScrubbing && selected -> (-14).dp
+                    railScrubbing && dist == 1 -> (-5).dp
+                    selected -> (-3).dp
+                    else -> 0.dp
+                }
                 val tint by animateColorAsState(
-                    if (selected) Color.White else Color(0x52FFFFFF),
-                    tween(160),
+                    targetValue = when {
+                        selected -> Color.White
+                        railScrubbing && dist == 1 -> Color(0xBBFFFFFF)
+                        else -> Color(0x52FFFFFF)
+                    },
+                    animationSpec = tween(140),
                     label = "ccRailTint$idx"
                 )
                 val scale by animateFloatAsState(
-                    if (selected) 1.24f else 0.94f,
-                    spring(dampingRatio = 0.65f, stiffness = 560f),
+                    targetValue = targetScale,
+                    animationSpec = spring(dampingRatio = 0.56f, stiffness = 520f),
                     label = "ccRailScale$idx"
+                )
+                val offsetX by animateDpAsState(
+                    targetValue = targetOffsetX,
+                    animationSpec = spring(dampingRatio = 0.60f, stiffness = 520f),
+                    label = "ccRailOffsetX$idx"
                 )
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .offset(x = offsetX)
+                        .size(30.dp)
                         .graphicsLayer { scaleX = scale; scaleY = scale }
                         .clip(CircleShape)
-                        .background(if (selected) Color(0x38FFFFFF) else Color.Transparent)
+                        .background(
+                            if (selected) Color(if (railScrubbing) 0x55FFFFFF else 0x38FFFFFF)
+                            else Color.Transparent
+                        )
+                        .border(
+                            width = if (selected && railScrubbing) 0.9.dp else 0.dp,
+                            color = if (selected && railScrubbing) Color(0x99FFFFFF) else Color.Transparent,
+                            shape = CircleShape
+                        )
                         .clickable {
+                            railActiveIdx = idx
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             scope.launch { pagerState.animateScrollToPage(idx) }
                         },

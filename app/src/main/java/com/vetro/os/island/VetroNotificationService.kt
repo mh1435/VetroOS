@@ -1,6 +1,7 @@
 package com.vetro.os.island
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -9,22 +10,40 @@ import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationManagerCompat
 
 class VetroNotificationService : NotificationListenerService() {
 
+    companion object {
+        fun isEnabled(context: Context): Boolean {
+            return runCatching {
+                NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+            }.getOrDefault(false)
+        }
+    }
+
     private val ignoredPackages = setOf("com.android.systemui", "android", "com.miui.securitycenter")
+    private var sessionManager: MediaSessionManager? = null
     private var activeMediaKey: String? = null
     private var activeController: MediaController? = null
     private var activeNotification: Notification? = null
     private var activePackage: String = ""
 
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        pickBestController(controllers.orEmpty())
+    }
+
     private val mediaCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
             pushCurrentMedia()
+            // Re-evaluate in case another session started playing
+            queryActiveSessions()
         }
 
         override fun onMetadataChanged(metadata: MediaMetadata?) {
@@ -33,8 +52,31 @@ class VetroNotificationService : NotificationListenerService() {
 
         override fun onSessionDestroyed() {
             clearMediaCallback()
-            IslandBridge.setMedia(null)
+            queryActiveSessions()
         }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        runCatching {
+            val sm = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+            sessionManager = sm
+            val component = ComponentName(this, VetroNotificationService::class.java)
+            sm?.addOnActiveSessionsChangedListener(sessionsListener, component)
+            pickBestController(sm?.getActiveSessions(component).orEmpty())
+        }
+        // Scan already-posted notifications (e.g. if music was playing before VetroOS connected)
+        runCatching {
+            activeNotifications?.forEach { sbn ->
+                if (sbn != null) handleMediaFromNotification(sbn)
+            }
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        runCatching { sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener) }
+        clearMediaCallback()
+        super.onListenerDisconnected()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -43,15 +85,7 @@ class VetroNotificationService : NotificationListenerService() {
         val extras = n.extras ?: return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
-        // Real MediaSession detection (from MhIsland engine)
-        val token = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)
-        }
-        if (token != null) {
-            attachMediaSession(sbn, n, token)
+        if (handleMediaFromNotification(sbn)) {
             return
         }
 
@@ -84,35 +118,94 @@ class VetroNotificationService : NotificationListenerService() {
         if (sbn == null) return
         val removedTitle = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         IslandBridge.removeNotification(sbn.packageName, removedTitle)
-        if (sbn.key == activeMediaKey) {
-            clearMediaCallback()
-            IslandBridge.setMedia(null)
+        if (sbn.key == activeMediaKey || sbn.packageName == activePackage) {
+            queryActiveSessions()
         }
     }
 
     override fun onDestroy() {
+        runCatching { sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener) }
         clearMediaCallback()
         super.onDestroy()
     }
 
-    private fun attachMediaSession(sbn: StatusBarNotification, notification: Notification, token: MediaSession.Token) {
-        if (activeMediaKey != sbn.key || activeController?.sessionToken != token) {
+    private fun handleMediaFromNotification(sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification ?: return false
+        val extras = n.extras ?: return false
+        val token = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)
+        } ?: return false
+        attachMediaSession(sbn.key, sbn.packageName, n, token)
+        return true
+    }
+
+    private fun queryActiveSessions() {
+        runCatching {
+            val component = ComponentName(this, VetroNotificationService::class.java)
+            val list = sessionManager?.getActiveSessions(component).orEmpty()
+            pickBestController(list)
+        }
+    }
+
+    private fun pickBestController(controllers: List<MediaController>) {
+        if (controllers.isEmpty()) {
+            if (activeController == null) IslandBridge.setMedia(null)
+            return
+        }
+        // Prefer any session that is actively playing, then buffering, then one with metadata
+        val best = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_BUFFERING }
+            ?: controllers.firstOrNull { !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() }
+            ?: controllers.firstOrNull()
+            ?: return
+
+        val matchedNotification = runCatching {
+            activeNotifications?.firstOrNull { it.packageName == best.packageName }?.notification
+        }.getOrNull()
+
+        attachController(
+            key = "session_${best.packageName}",
+            pkg = best.packageName,
+            notification = matchedNotification,
+            controller = best
+        )
+    }
+
+    private fun attachMediaSession(key: String, pkg: String, notification: Notification, token: MediaSession.Token) {
+        if (activeMediaKey != key || activeController?.sessionToken != token) {
+            val controller = runCatching { MediaController(this, token) }.getOrNull() ?: return
+            attachController(key, pkg, notification, controller)
+        } else {
+            activeNotification = notification
+            pushCurrentMedia()
+        }
+    }
+
+    private fun attachController(key: String, pkg: String, notification: Notification?, controller: MediaController) {
+        val current = activeController
+        val isNewPlaying = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        val isCurrentPlaying = current?.playbackState?.state == PlaybackState.STATE_PLAYING
+        // Don't let a paused session overwrite an actively playing one
+        if (current != null && current.sessionToken != controller.sessionToken && isCurrentPlaying && !isNewPlaying) {
+            return
+        }
+        if (current?.sessionToken != controller.sessionToken) {
             clearMediaCallback()
-            activeMediaKey = sbn.key
-            activePackage = sbn.packageName
-            activeController = MediaController(this, token).also {
-                it.registerCallback(mediaCallback)
+            activeMediaKey = key
+            activePackage = pkg
+            activeController = controller.also {
+                runCatching { it.registerCallback(mediaCallback) }
             }
         }
-        activeNotification = notification
+        activeNotification = notification ?: activeNotification
         pushCurrentMedia()
     }
 
     private fun clearMediaCallback() {
-        try {
-            activeController?.unregisterCallback(mediaCallback)
-        } catch (_: Exception) {
-        }
+        runCatching { activeController?.unregisterCallback(mediaCallback) }
         activeController = null
         activeNotification = null
         activeMediaKey = null
@@ -121,35 +214,49 @@ class VetroNotificationService : NotificationListenerService() {
 
     private fun pushCurrentMedia() {
         val controller = activeController ?: return
-        val key = activeMediaKey ?: return
-        val notification = activeNotification ?: return
+        val key = activeMediaKey ?: "session_${controller.packageName}"
+        val pkg = activePackage.ifEmpty { controller.packageName }
+        val notification = activeNotification
         val metadata = controller.metadata
         val state = controller.playbackState
         val isPlaying = state?.state == PlaybackState.STATE_PLAYING
 
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
-            ?: notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-            ?: "Playing"
+            ?.takeIf { it.isNotBlank() }
+            ?: notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+            ?: getAppLabel(this, pkg)
         val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-            ?: getAppLabel(this, activePackage)
+            ?.takeIf { it.isNotBlank() }
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() }
+            ?: notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+            ?: getAppLabel(this, pkg)
+
         val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: loadAppIconBitmap(this, activePackage)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: runCatching {
+                notification?.getLargeIcon()?.loadDrawable(this)?.let { drawableToBitmap(it) }
+            }.getOrNull()
+            ?: loadAppIconBitmap(this, pkg)
+
         val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
-        val positionMs = state?.position?.coerceAtLeast(0L) ?: 0L
+        val rawPos = state?.position?.coerceAtLeast(0L) ?: 0L
+        val lastUpdate = state?.lastPositionUpdateTime?.takeIf { it > 0L } ?: SystemClock.elapsedRealtime()
+        val speed = if (isPlaying) (state?.playbackSpeed?.takeIf { it > 0f } ?: 1f) else 0f
 
         IslandBridge.setMedia(
             IslandMedia(
                 id = key,
-                packageName = activePackage,
+                packageName = pkg,
                 title = title,
                 artist = artist,
                 albumArt = art,
                 isPlaying = isPlaying,
                 durationMs = durationMs,
-                positionMs = positionMs,
-                contentIntent = notification.contentIntent,
+                positionMs = rawPos,
+                lastPositionUpdateMs = lastUpdate,
+                playbackSpeed = speed,
+                contentIntent = notification?.contentIntent,
                 onPlayPause = {
                     val cur = controller.playbackState?.state
                     if (cur == PlaybackState.STATE_PLAYING) controller.transportControls.pause()

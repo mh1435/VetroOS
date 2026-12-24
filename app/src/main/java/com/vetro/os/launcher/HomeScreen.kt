@@ -82,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +118,7 @@ import com.vetro.os.design.iosBounceClick
 import com.vetro.os.design.iosScrollEdgeEffect
 import com.vetro.os.design.liquidGlass
 import com.vetro.os.settings.VetroPrefs
+import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 enum class AppSortMode(val label: String) {
@@ -163,7 +165,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val hostView = LocalView.current
     val haptic = LocalHapticFeedback.current
-    val pagerState = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
     var jiggleMode by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(runCatching { AppSortMode.valueOf(VetroPrefs.loadSortMode(context)) }.getOrDefault(AppSortMode.AZ)) }
     var hiddenPackages by remember { mutableStateOf(VetroPrefs.loadHiddenPackages(context)) }
@@ -175,13 +177,13 @@ fun HomeScreen(
             AppSortMode.LATEST -> filtered.sortedByDescending { it.installTimeMs }
         }
     }
-    val allSortedApps = remember(deviceApps, sortMode) {
-        when (sortMode) {
-            AppSortMode.AZ -> deviceApps.sortedBy { it.label.lowercase() }
-            AppSortMode.ZA -> deviceApps.sortedByDescending { it.label.lowercase() }
-            AppSortMode.LATEST -> deviceApps.sortedByDescending { it.installTimeMs }
-        }
+    val page0Capacity = (16 - coreVetroApps.size).coerceAtLeast(0)
+    val extraPages = remember(visibleSortedApps, page0Capacity) {
+        val rest = visibleSortedApps.drop(page0Capacity)
+        if (rest.isEmpty()) emptyList() else rest.chunked(20)
     }
+    val totalPages = 1 + extraPages.size
+    val pagerState = rememberPagerState(pageCount = { totalPages })
     var showSpotlight by remember { mutableStateOf(false) }
     var spotlightQuery by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf(false) }
@@ -245,7 +247,7 @@ fun HomeScreen(
                 if (page == 0) {
                     HomePrimaryPage(
                         coreApps = coreVetroApps,
-                        deviceApps = visibleSortedApps.take((16 - coreVetroApps.size).coerceAtLeast(0)),
+                        deviceApps = visibleSortedApps.take(page0Capacity),
                         useCustomIconPack = useCustomIconPack,
                         jiggleMode = jiggleMode,
                         sortMode = sortMode,
@@ -270,24 +272,14 @@ fun HomeScreen(
                         onToggleJiggle = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); jiggleMode = !jiggleMode }
                     )
                 } else {
-                    AppLibraryPage(
-                        coreApps = coreVetroApps,
-                        deviceApps = allSortedApps,
-                        hiddenPackages = hiddenPackages,
-                        sortMode = sortMode,
-                        onCycleSort = {
-                            sortMode = when (sortMode) {
-                                AppSortMode.AZ -> AppSortMode.ZA
-                                AppSortMode.ZA -> AppSortMode.LATEST
-                                AppSortMode.LATEST -> AppSortMode.AZ
-                            }
-                        },
+                    val pageApps = extraPages.getOrElse(page - 1) { emptyList() }
+                    ClassicHomeAppsPage(
+                        deviceApps = pageApps,
                         useCustomIconPack = useCustomIconPack,
-                        onCoreClick = { onOpenRoute(it.route) },
-                        onDeviceAppClick = { launchDeviceApp(context, it.packageName, hostView) },
-                        onToggleHide = { pkg ->
-                            hiddenPackages = if (pkg in hiddenPackages) hiddenPackages - pkg else hiddenPackages + pkg
-                        }
+                        jiggleMode = jiggleMode,
+                        onDeviceAppClick = { app -> if (!jiggleMode) launchDeviceApp(context, app.packageName, hostView) },
+                        onHideApp = { pkg -> hiddenPackages = hiddenPackages + pkg },
+                        onToggleJiggle = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); jiggleMode = !jiggleMode }
                     )
                 }
                 }
@@ -314,19 +306,20 @@ fun HomeScreen(
                     .liquidGlass(RoundedCornerShape(999.dp), style = GlassComponentStyle.CLEAR)
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
-                repeat(2) { index ->
+                repeat(totalPages) { index ->
                     val active = pagerState.currentPage == index
                     val dotWidth by animateDpAsState(
-                        targetValue = if (active) 22.dp else 7.dp,
+                        targetValue = if (active) 18.dp else 6.dp,
                         animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
                         label = "dot$index"
                     )
                     Box(
                         modifier = Modifier
-                            .height(7.dp)
+                            .height(6.dp)
                             .width(dotWidth)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Color.White.copy(alpha = if (active) 0.95f else 0.42f))
+                            .background(Color.White.copy(alpha = if (active) 0.95f else 0.38f))
+                            .clickable { scope.launch { pagerState.animateScrollToPage(index) } }
                     )
                 }
             }
@@ -341,7 +334,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                Text(if (pagerState.currentPage == 0) "Search" else "App Library", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("Search", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
 
             // Sleek compact iOS 27 Liquid Glass App Dock (NO text labels, smart app matching)
@@ -454,7 +447,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 25.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 26.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -497,7 +490,7 @@ private fun HomePrimaryPage(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp),
-            modifier = Modifier.fillMaxWidth().weight(1f).iosScrollEdgeEffect(soft = true)
+            modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
             items(coreApps, key = { "core_${it.name}" }) { app ->
                 AppSquircle(app.name, app.icon, app.bgColor, Color.White, jiggleMode, { onCoreClick(app) }, onToggleJiggle)
@@ -511,6 +504,44 @@ private fun HomePrimaryPage(
                     onLongClick = onToggleJiggle,
                     onHide = { onHideApp(app.packageName) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClassicHomeAppsPage(
+    deviceApps: List<DeviceAppInfo>,
+    useCustomIconPack: Boolean,
+    jiggleMode: Boolean,
+    onDeviceAppClick: (DeviceAppInfo) -> Unit,
+    onHideApp: (String) -> Unit,
+    onToggleJiggle: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        deviceApps.chunked(4).forEach { rowApps ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowApps.forEach { app ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        RealAppSquircle(
+                            app = app,
+                            useCustomIconPack = useCustomIconPack,
+                            jiggle = jiggleMode,
+                            onClick = { onDeviceAppClick(app) },
+                            onLongClick = onToggleJiggle,
+                            onHide = { onHideApp(app.packageName) }
+                        )
+                    }
+                }
+                repeat((4 - rowApps.size).coerceAtLeast(0)) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
         }
     }
@@ -547,7 +578,7 @@ private fun AppSquircle(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .fillMaxWidth()
+            .then(if (showLabel) Modifier.fillMaxWidth() else Modifier)
             .graphicsLayer { rotationZ = angle }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
@@ -608,10 +639,10 @@ private fun RealAppSquircle(
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = if (showLabel) Modifier.fillMaxWidth() else Modifier, contentAlignment = Alignment.TopCenter) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
+            modifier = (if (showLabel) Modifier.fillMaxWidth() else Modifier)
                 .graphicsLayer { rotationZ = angle }
                 .combinedClickable(onClick = { if (jiggle && onHide != null) onHide() else onClick() }, onLongClick = { showMenu = true })
         ) {
@@ -756,7 +787,7 @@ private fun AppLibraryPage(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 12.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f).iosScrollEdgeEffect(soft = true)
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
                 if (showCore) {
                     items(coreApps, key = { "lib_core_${it.name}" }) { app -> AppSquircle(app.name, app.icon, app.bgColor, Color.White, false, { onCoreClick(app) }, {}) }
