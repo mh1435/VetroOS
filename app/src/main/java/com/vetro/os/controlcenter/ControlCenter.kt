@@ -338,9 +338,18 @@ fun ControlCenterOverlay(
     var vpnLocal by remember { mutableStateOf(false) }
     var screenRecLocal by remember { mutableStateOf(false) }
 
+    var localWifi by remember { mutableStateOf(wifiEnabled) }
+    var localBt by remember { mutableStateOf(bluetoothEnabled) }
+    var localCell by remember { mutableStateOf(cellularEnabled) }
+    var localAirplane by remember { mutableStateOf(airplaneEnabled) }
     LaunchedEffect(Unit) {
-        sysStatus = readLiveSystemStatus(context)
-        ringerMode = sysStatus.ringerMode
+        val live = readLiveSystemStatus(context)
+        sysStatus = live
+        ringerMode = live.ringerMode
+        localWifi = live.wifiOn || wifiEnabled
+        localBt = live.btOn || bluetoothEnabled
+        localCell = live.cellularConnected || cellularEnabled
+        localAirplane = live.airplaneOn || airplaneEnabled
     }
 
     // Live playback position ticker for both Music cards
@@ -634,7 +643,7 @@ fun ControlCenterOverlay(
                                         activeBg = Color.White,
                                         activeTint = VetroPalette.IosRed,
                                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                                        onClick = { screenRecLocal = !screenRecLocal }
+                                        onClick = { screenRecLocal = !screenRecLocal; runCatching { context.startActivity(Intent("android.media.action.VIDEO_CAMERA").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                                     )
                                     CcCircleButton(
                                         icon = Icons.Rounded.FlashlightOn,
@@ -712,20 +721,20 @@ fun ControlCenterOverlay(
                             ) {
                                 CcCircleButton(
                                     icon = Icons.Rounded.Wifi,
-                                    active = wifiEnabled,
+                                    active = localWifi,
                                     activeBg = Color.White,
                                     activeTint = VetroPalette.IosBlue,
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = { onToggleWifi() },
+                                    onClick = { localWifi = !localWifi; onToggleWifi() },
                                     onLongClick = { openConnectivityPanel(context) }
                                 )
                                 CcCircleButton(
                                     icon = Icons.Rounded.SignalCellularAlt,
-                                    active = cellularEnabled,
+                                    active = localCell,
                                     activeBg = Color.White,
                                     activeTint = VetroPalette.IosGreen,
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = { onToggleCellular() },
+                                    onClick = { localCell = !localCell; onToggleCellular() },
                                     onLongClick = { openConnectivityPanel(context) }
                                 )
                             }
@@ -761,11 +770,11 @@ fun ControlCenterOverlay(
                                 )
                                 CcCircleButton(
                                     icon = Icons.Rounded.Bluetooth,
-                                    active = bluetoothEnabled,
+                                    active = localBt,
                                     activeBg = Color.White,
                                     activeTint = VetroPalette.IosBlue,
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = { onToggleBluetooth() },
+                                    onClick = { localBt = !localBt; onToggleBluetooth() },
                                     onLongClick = {
                                         runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                     }
@@ -905,10 +914,10 @@ fun ControlCenterOverlay(
                         CcConnectivityBanner(
                             icon = Icons.Rounded.AirplanemodeActive,
                             title = "Airplane Mode",
-                            subtitle = if (airplaneEnabled) "On" else "Off",
-                            active = airplaneEnabled,
+                            subtitle = if (localAirplane) "On" else "Off",
+                            active = localAirplane,
                             activeColor = VetroPalette.IosOrange,
-                            onClick = { onToggleAirplane() },
+                            onClick = { localAirplane = !localAirplane; onToggleAirplane() },
                             onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                         )
 
@@ -916,13 +925,13 @@ fun ControlCenterOverlay(
                             CcConnectivitySquare(
                                 icon = Icons.Rounded.Wifi,
                                 title = "Wi-Fi",
-                                subtitle = if (wifiEnabled) "Connected" else "Off",
-                                active = wifiEnabled,
+                                subtitle = if (localWifi) "Connected" else "Off",
+                                active = localWifi,
                                 activeCircleBg = VetroPalette.IosBlue,
                                 activeIconTint = Color.White,
                                 showChevrons = true,
                                 modifier = Modifier.weight(1f),
-                                onClick = { onToggleWifi() },
+                                onClick = { localWifi = !localWifi; onToggleWifi() },
                                 onLongClick = { openConnectivityPanel(context) }
                             )
                             CcConnectivitySquare(
@@ -934,7 +943,7 @@ fun ControlCenterOverlay(
                                 activeIconTint = Color.White,
                                 showChevrons = true,
                                 modifier = Modifier.weight(1f),
-                                onClick = { airdropLocal = !airdropLocal }
+                                onClick = { airdropLocal = !airdropLocal; runCatching { val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Shared from VetroOS"); context.startActivity(Intent.createChooser(s, "Quick Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                             )
                         }
 
@@ -942,25 +951,25 @@ fun ControlCenterOverlay(
                             CcConnectivitySquare(
                                 icon = Icons.Rounded.SignalCellularAlt,
                                 title = "Cellular Data",
-                                subtitle = if (cellularEnabled) "On" else "Off",
-                                active = cellularEnabled,
+                                subtitle = if (localCell) "Active" else "Off",
+                                active = localCell,
                                 activeCircleBg = VetroPalette.IosGreen,
                                 activeIconTint = Color.White,
                                 showChevrons = false,
                                 modifier = Modifier.weight(1f),
-                                onClick = { onToggleCellular() },
+                                onClick = { localCell = !localCell; onToggleCellular() },
                                 onLongClick = { openConnectivityPanel(context) }
                             )
                             CcConnectivitySquare(
                                 icon = Icons.Rounded.Bluetooth,
                                 title = "Bluetooth",
-                                subtitle = if (bluetoothEnabled) "On" else "Not Connected",
-                                active = bluetoothEnabled,
+                                subtitle = if (localBt) "On" else "Not Connected",
+                                active = localBt,
                                 activeCircleBg = Color.White,
                                 activeIconTint = Color(0xFF1C1C1E),
                                 showChevrons = true,
                                 modifier = Modifier.weight(1f),
-                                onClick = { onToggleBluetooth() },
+                                onClick = { localBt = !localBt; onToggleBluetooth() },
                                 onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                             )
                         }

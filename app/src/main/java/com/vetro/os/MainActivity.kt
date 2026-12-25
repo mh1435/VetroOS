@@ -98,6 +98,7 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val homeResetCounter = androidx.compose.runtime.mutableIntStateOf(0)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
@@ -118,8 +119,13 @@ class MainActivity : ComponentActivity() {
         }
         applyImmersiveFullScreen()
         setContent {
-            VetroOSRoot(this)
+            VetroOSRoot(this, homeResetCounter.intValue)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homeResetCounter.intValue += 1
     }
 
     override fun onResume() {
@@ -142,7 +148,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun VetroOSRoot(activity: Activity) {
+fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     val context = LocalContext.current
     val installedIconPacks = remember { discoverIconPacks(context) }
     var selectedIconPackPkg by remember { mutableStateOf<String?>(null) }
@@ -150,6 +156,12 @@ fun VetroOSRoot(activity: Activity) {
     val realPackPkg = selectedIconPackPkg?.takeIf { it != "__VETRO_FLAT__" }
     val useFlatBuiltIn = selectedIconPackPkg == "__VETRO_FLAT__"
     var deviceApps by remember { mutableStateOf<List<com.vetro.os.launcher.DeviceAppInfo>>(emptyList()) }
+    LaunchedEffect(homeResetSignal) {
+        if (homeResetSignal > 0) {
+            showControlCenter = false
+            currentRoute = VetroAppRoute.HOME
+        }
+    }
     LaunchedEffect(realPackPkg) {
         deviceApps = withContext(Dispatchers.IO) {
             loadDeviceApps(context, realPackPkg)
@@ -370,6 +382,7 @@ fun VetroOSRoot(activity: Activity) {
                             currentTime = currentTime,
                             currentDate = currentDate,
                             batteryPercent = batteryPercent,
+                            homeResetSignal = homeResetSignal,
                             standByEnabled = standByEnabled,
                             latestNotificationTitle = notification?.title,
                             latestNotificationText = notification?.text,

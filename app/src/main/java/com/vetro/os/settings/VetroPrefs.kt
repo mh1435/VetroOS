@@ -53,4 +53,13 @@ object VetroPrefs {
 
     fun loadSortMode(ctx: Context): String = sp(ctx).getString("sort_mode", "AZ") ?: "AZ"
     fun saveSortMode(ctx: Context, mode: String) = sp(ctx).edit().putString("sort_mode", mode).apply()
+
+    fun loadDockPackages(ctx: Context): List<String> {
+        val raw = sp(ctx).getString("dock_packages", "").orEmpty()
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4)
+    }
+
+    fun saveDockPackages(ctx: Context, pkgs: List<String>) {
+        sp(ctx).edit().putString("dock_packages", pkgs.take(4).joinToString(",")).apply()
+    }
 }

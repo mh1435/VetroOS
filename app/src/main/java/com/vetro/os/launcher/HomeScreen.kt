@@ -77,6 +77,8 @@ import android.net.Uri
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -160,6 +162,7 @@ fun HomeScreen(
     currentTime: String,
     currentDate: String,
     batteryPercent: Int = 100,
+    homeResetSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -192,6 +195,14 @@ fun HomeScreen(
     LaunchedEffect(sortMode) { VetroPrefs.saveSortMode(context, sortMode.name) }
     LaunchedEffect(hiddenPackages) { VetroPrefs.saveHiddenPackages(context, hiddenPackages) }
     LaunchedEffect(showSpotlight) { onSpotlightOpenChange(showSpotlight) }
+    LaunchedEffect(homeResetSignal) {
+        if (homeResetSignal > 0) {
+            showSpotlight = false
+            spotlightQuery = ""
+            jiggleMode = false
+            if (pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
+        }
+    }
     val entranceScale by animateFloatAsState(
         targetValue = 1f,
         animationSpec = tween(1),
@@ -330,26 +341,29 @@ fun HomeScreen(
             }
 
             // Sleek compact iOS 27 Liquid Glass App Dock (NO text labels, smart app matching)
-            val dockApps = remember(deviceApps) {
-                val groups = listOf(
-                    listOf("dialer", "phone", "telecom"),
-                    listOf("messages", "messaging", "mms", "sms"),
-                    listOf("chrome", "browser", "safari", "firefox"),
-                    listOf("camera")
-                )
-                val picked = mutableListOf<DeviceAppInfo>()
-                for (kws in groups) {
-                    val match = deviceApps.firstOrNull { app ->
-                        val l = app.label.lowercase()
-                        val p = app.packageName.lowercase()
-                        app !in picked && !l.contains("remote") && kws.any { kw -> l == kw || l.contains(kw) || p.contains(".$kw") }
+            var customDockPkgs by remember { mutableStateOf(VetroPrefs.loadDockPackages(context)) }
+            var editingDockSlot by remember { mutableStateOf<Int?>(null) }
+            val dockApps = remember(deviceApps, customDockPkgs) {
+                val pinned = customDockPkgs.mapNotNull { pkg -> deviceApps.firstOrNull { it.packageName == pkg } }.toMutableList()
+                if (pinned.size < 4) {
+                    val groups = listOf(
+                        listOf("dialer", "phone", "telecom"),
+                        listOf("messages", "messaging", "mms", "sms"),
+                        listOf("chrome", "browser", "safari", "firefox"),
+                        listOf("camera")
+                    )
+                    for (kws in groups) {
+                        if (pinned.size >= 4) break
+                        val match = deviceApps.firstOrNull { app ->
+                            val l = app.label.lowercase()
+                            val p = app.packageName.lowercase()
+                            app !in pinned && !l.contains("remote") && kws.any { kw -> l == kw || l.contains(kw) || p.contains(".$kw") }
+                        }
+                        if (match != null) pinned.add(match)
                     }
-                    if (match != null) picked.add(match)
+                    deviceApps.filter { it !in pinned && !it.label.lowercase().contains("remote") }.take(4 - pinned.size).forEach { pinned.add(it) }
                 }
-                if (picked.size < 4) {
-                    deviceApps.filter { it !in picked && !it.label.lowercase().contains("remote") }.take(4 - picked.size).forEach { picked.add(it) }
-                }
-                picked.take(4)
+                pinned.take(4)
             }
 
             GlassSurface(
@@ -366,7 +380,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    dockApps.forEach { app ->
+                    dockApps.forEachIndexed { slotIdx, app ->
                         RealAppSquircle(
                             app = app,
                             useCustomIconPack = useCustomIconPack,
@@ -374,7 +388,7 @@ fun HomeScreen(
                             showLabel = false,
                             iconSizeDp = 50,
                             onClick = { launchDeviceApp(context, app.packageName, hostView) },
-                            onLongClick = { jiggleMode = true }
+                            onLongClick = { editingDockSlot = slotIdx }
                         )
                     }
                     AppSquircle(
@@ -414,6 +428,43 @@ fun HomeScreen(
                 onClose = { showSpotlight = false; spotlightQuery = "" }
             )
         }
+
+        val activeSlot = editingDockSlot
+        if (activeSlot != null) {
+            AlertDialog(
+                onDismissRequest = { editingDockSlot = null },
+                containerColor = Color(0xFF1A1B22),
+                title = { Text("Pin App to Dock Slot ${activeSlot + 1}", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+                text = {
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(visibleSortedApps, key = { "dp_${it.packageName}" }) { candidate ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        val updated = dockApps.map { it.packageName }.toMutableList()
+                                        while (updated.size <= activeSlot) updated.add(candidate.packageName)
+                                        updated[activeSlot] = candidate.packageName
+                                        customDockPkgs = updated
+                                        VetroPrefs.saveDockPackages(context, updated)
+                                        editingDockSlot = null
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(candidate.label, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { editingDockSlot = null }) {
+                        Text("Close", color = VetroPalette.IosBlue)
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -439,7 +490,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 31.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 32.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -707,94 +758,6 @@ private fun RealAppSquircle(
                 leadingIcon = { Icon(Icons.Rounded.Apps, null) },
                 onClick = { showMenu = false; onLongClick() }
             )
-        }
-    }
-}
-
-@Composable
-private fun AppLibraryPage(
-    coreApps: List<VetroAppItem>,
-    deviceApps: List<DeviceAppInfo>,
-    hiddenPackages: Set<String>,
-    sortMode: AppSortMode,
-    onCycleSort: () -> Unit,
-    useCustomIconPack: Boolean,
-    onCoreClick: (VetroAppItem) -> Unit,
-    onDeviceAppClick: (DeviceAppInfo) -> Unit,
-    onToggleHide: (String) -> Unit
-) {
-    var activeFilter by remember { mutableStateOf("All") }
-    val filteredDevice = remember(deviceApps, hiddenPackages, activeFilter) {
-        when (activeFilter) {
-            "Hidden" -> deviceApps.filter { it.packageName in hiddenPackages }
-            "Core" -> emptyList()
-            else -> deviceApps
-        }
-    }
-    val showCore = activeFilter == "All" || activeFilter == "Core"
-    val filters = remember(hiddenPackages.size) { listOf("All", "Core", "Hidden (${hiddenPackages.size})") }
-
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("App Library", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("${deviceApps.size + coreApps.size} apps • ${hiddenPackages.size} hidden", color = VetroPalette.LabelSecondary, fontSize = 12.sp)
-            }
-            GlassSurface(shape = RoundedCornerShape(999.dp), style = GlassComponentStyle.REGULAR_SMALL, modifier = Modifier.iosBounceClick(onCycleSort)) {
-                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.SortByAlpha, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                    Text("Sort: ${sortMode.label}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            filters.forEach { label ->
-                val key = label.substringBefore(" (")
-                val selected = activeFilter == key
-                GlassSurface(
-                    shape = RoundedCornerShape(999.dp),
-                    darkBase = !selected,
-                    style = if (selected) GlassComponentStyle.CLEAR else GlassComponentStyle.REGULAR_SMALL,
-                    modifier = Modifier.iosBounceClick { activeFilter = key }
-                ) {
-                    Text(
-                        text = label,
-                        color = if (selected) Color.White else VetroPalette.LabelSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
-        if (activeFilter == "Hidden" && filteredDevice.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                GlassSurface(shape = RoundedCornerShape(22.dp), style = GlassComponentStyle.REGULAR_SMALL) {
-                    Text("No hidden apps • Long-press any app to hide", color = VetroPalette.LabelSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
-                }
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 12.dp),
-                modifier = Modifier.fillMaxWidth().weight(1f)
-            ) {
-                if (showCore) {
-                    items(coreApps, key = { "lib_core_${it.name}" }) { app -> AppSquircle(app.name, app.icon, app.bgColor, Color.White, false, { onCoreClick(app) }, {}) }
-                }
-                items(filteredDevice, key = { "lib_${it.packageName}" }) { app ->
-                    RealAppSquircle(
-                        app = app,
-                        useCustomIconPack = useCustomIconPack,
-                        jiggle = app.packageName in hiddenPackages,
-                        onClick = { onDeviceAppClick(app) },
-                        onLongClick = {},
-                        onHide = { onToggleHide(app.packageName) }
-                    )
-                }
-            }
         }
     }
 }
