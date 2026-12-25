@@ -235,7 +235,10 @@ fun DynamicIsland(
             .then(
                 if (expanded) Modifier.widthIn(min = 320.dp, max = 368.dp)
                 else Modifier
-                    .widthIn(min = if (mode == IslandMode.IDLE) 128.dp else 186.dp)
+                    .then(
+                        if (mode == IslandMode.IDLE) Modifier.widthIn(min = 128.dp)
+                        else Modifier.width(214.dp)
+                    )
                     .heightIn(min = 34.dp)
             )
             .shadow(
@@ -280,9 +283,9 @@ fun DynamicIsland(
                         Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(Color(0xFF10131A)))
                     }
                     IslandMode.MEDIA -> Row(
-                        modifier = Modifier.padding(horizontal = 2.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         if (effectiveArt != null) {
                             Image(
@@ -298,15 +301,15 @@ fun DynamicIsland(
                         }
                         MiniWaveform(active = effectivePlaying)
                     }
-                    IslandMode.TIMER -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    IslandMode.TIMER -> Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Icon(Icons.Rounded.Timer, null, tint = VetroPalette.IosOrange, modifier = Modifier.size(15.dp))
                         Text(formatTimer(timerSecondsLeft), color = VetroPalette.IosOrange, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    IslandMode.CHARGING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IslandMode.CHARGING -> Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Icon(Icons.Rounded.BatteryChargingFull, null, tint = VetroPalette.IosGreen, modifier = Modifier.size(15.dp))
                         Text("$batteryPercent%", color = VetroPalette.IosGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    IslandMode.NOTIFICATION -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IslandMode.NOTIFICATION -> Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         if (notification?.icon != null) {
                             Image(
                                 bitmap = notification.icon.asImageBitmap(),
@@ -510,6 +513,24 @@ fun DynamicIsland(
                                         Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
+                            }
+                        }
+
+                        activeMode == IslandMode.CHARGING -> {
+                            LinearProgressIndicator(
+                                progress = { (batteryPercent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                                color = VetroPalette.IosGreen,
+                                trackColor = Color(0x33FFFFFF)
+                            )
+                        }
+
+                        activeMode == IslandMode.TIMER -> {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)).background(VetroPalette.IosOrange.copy(alpha = 0.24f)).padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Timer Active • ${formatTimer(timerSecondsLeft)}", color = VetroPalette.IosOrange, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
 

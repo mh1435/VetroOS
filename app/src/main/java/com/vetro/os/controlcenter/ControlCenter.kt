@@ -312,11 +312,17 @@ fun ControlCenterOverlay(
         ringerMode = sysStatus.ringerMode
     }
 
-    val effectiveWifi = sysStatus.wifiOn || wifiEnabled
-    val effectiveBt = sysStatus.btOn || bluetoothEnabled
-    val effectiveCell = sysStatus.cellularConnected || cellularEnabled
-    val effectiveAirplane = sysStatus.airplaneOn || airplaneEnabled
-    val effectivePowerSave = sysStatus.powerSaverOn
+    var hotspotLocal by remember { mutableStateOf(false) }
+    var vpnLocal by remember { mutableStateOf(false) }
+    var powerSaveLocal by remember { mutableStateOf(sysStatus.powerSaverOn) }
+    val effectiveWifi = wifiEnabled
+    val effectiveBt = bluetoothEnabled
+    val effectiveCell = cellularEnabled
+    val effectiveAirplane = airplaneEnabled
+    val effectivePowerSave = powerSaveLocal
+    LaunchedEffect(sysStatus) {
+        if (sysStatus.powerSaverOn) powerSaveLocal = true
+    }
 
     Box(
         modifier = Modifier
@@ -480,7 +486,7 @@ fun ControlCenterOverlay(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 64.dp, bottom = 14.dp, end = 50.dp),
+                .padding(top = 56.dp, bottom = 14.dp, start = 4.dp, end = 48.dp),
             pageSpacing = 18.dp
         ) { page ->
             val offset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
@@ -502,52 +508,63 @@ fun ControlCenterOverlay(
                     // ---------- PAGE 0: Main Controls ----------
                     0 -> Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(142.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier.fillMaxWidth().height(136.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             GlisseSurface(
-                                shape = RoundedCornerShape(32.dp),
+                                shape = RoundedCornerShape(28.dp),
                                 frost = 0.45f,
                                 modifier = Modifier.weight(1f).fillMaxHeight()
                             ) {
                                 Column(
-                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    modifier = Modifier.fillMaxSize().padding(11.dp),
                                     verticalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        CcCircle(Icons.Rounded.AirplanemodeActive, effectiveAirplane, VetroPalette.IosOrange, Color.White, {
-                                            onToggleAirplane()
-                                            runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                        })
-                                        CcCircle(Icons.Rounded.WifiTethering, false, VetroPalette.IosGreen, Color.White, {
-                                            openConnectivityPanel(context)
-                                        })
+                                        CcCircle(
+                                            Icons.Rounded.AirplanemodeActive, effectiveAirplane, VetroPalette.IosOrange, Color.White,
+                                            onClick = { onToggleAirplane() },
+                                            onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                        )
+                                        CcCircle(
+                                            Icons.Rounded.WifiTethering, hotspotLocal, VetroPalette.IosGreen, Color.White,
+                                            onClick = { hotspotLocal = !hotspotLocal },
+                                            onLongClick = { openConnectivityPanel(context) }
+                                        )
                                     }
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        CcCircle(Icons.Rounded.Wifi, effectiveWifi, VetroPalette.IosBlue, Color.White, {
-                                            onToggleWifi()
-                                            openConnectivityPanel(context)
-                                        })
-                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                MiniDot(Icons.Rounded.CellTower, effectiveCell, VetroPalette.IosGreen, Color.White, onClick = {
-                                                    onToggleCellular(); openConnectivityPanel(context)
-                                                })
-                                                MiniDot(Icons.Rounded.Bluetooth, effectiveBt, VetroPalette.IosBlue, Color.White, onClick = {
-                                                    onToggleBluetooth()
-                                                    runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                                })
+                                        CcCircle(
+                                            Icons.Rounded.Wifi, effectiveWifi, VetroPalette.IosBlue, Color.White,
+                                            onClick = { onToggleWifi() },
+                                            onLongClick = { openConnectivityPanel(context) }
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                MiniDot(
+                                                    Icons.Rounded.CellTower, effectiveCell, VetroPalette.IosGreen, Color.White,
+                                                    onClick = { onToggleCellular() },
+                                                    onLongClick = { openConnectivityPanel(context) }
+                                                )
+                                                MiniDot(
+                                                    Icons.Rounded.Bluetooth, effectiveBt, VetroPalette.IosBlue, Color.White,
+                                                    onClick = { onToggleBluetooth() },
+                                                    onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                                )
                                             }
-                                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                MiniDot(Icons.Rounded.Public, false, VetroPalette.IosBlue, Color.White, onClick = {
-                                                    runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                                })
-                                                MiniDot(Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black, onClick = {
-                                                    runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                                })
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                MiniDot(
+                                                    Icons.Rounded.Public, vpnLocal, VetroPalette.IosBlue, Color.White,
+                                                    onClick = { vpnLocal = !vpnLocal },
+                                                    onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                                )
+                                                MiniDot(
+                                                    Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black,
+                                                    onClick = { powerSaveLocal = !powerSaveLocal },
+                                                    onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                                )
                                             }
                                         }
                                     }
@@ -613,7 +630,7 @@ fun ControlCenterOverlay(
                         }
 
                         // Row 2: Rotation/Cast/Focus + Brightness & Volume real pill sliders
-                        Row(modifier = Modifier.fillMaxWidth().height(152.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth().height(138.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     BigCircleToggle(Icons.Rounded.ScreenRotation, rotationLocked, Color.White, VetroPalette.IosRed, Modifier.weight(1f).fillMaxHeight()) {
@@ -695,7 +712,7 @@ fun ControlCenterOverlay(
                         // Row 4: Battery Saver / Ringer / Calculator / Settings
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             BigCircleToggle(Icons.Rounded.BatteryStd, effectivePowerSave, VetroPalette.IosYellow, Color.Black, Modifier.weight(1f)) {
-                                runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                powerSaveLocal = !powerSaveLocal
                             }
                             BigCircleToggle(
                                 if (ringerMode == AudioManager.RINGER_MODE_NORMAL) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
@@ -957,7 +974,7 @@ private fun BigCircleToggle(
     val tint by animateColorAsState(if (active) activeTint else Color.White, tween(170), label = "bigTint")
     Box(
         modifier = modifier
-            .height(68.dp)
+            .height(58.dp)
             .clip(CircleShape)
             .background(bg)
             .border(
@@ -968,7 +985,7 @@ private fun BigCircleToggle(
             .iosBounceClick(onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
     }
 }
 
