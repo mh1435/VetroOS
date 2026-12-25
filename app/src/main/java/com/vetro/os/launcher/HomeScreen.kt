@@ -882,7 +882,7 @@ private fun SpotlightOverlay(
                             Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFBF5AF2), modifier = Modifier.size(18.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (yumeBusy) "Yume AI is thinking…" else "Ask Yume AI: "$query"",
+                                    text = if (yumeBusy) "Yume AI is thinking…" else "Ask Yume AI: \"$query\"",
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
