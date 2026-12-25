@@ -9,6 +9,9 @@ import android.view.KeyEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -204,7 +207,23 @@ fun DynamicIsland(
     val density = LocalDensity.current
     val listenerEnabled = remember(expanded, activeMedia) { VetroNotificationService.isEnabled(context) }
 
-    val shape = RoundedCornerShape(if (expanded) 34.dp else 999.dp)
+    // Exact preview easing curve: cubic-bezier(0.22, 1.25, 0.36, 1) — 340ms elastic pop-expand
+    val islandMorphEasing = remember { CubicBezierEasing(0.22f, 1.25f, 0.36f, 1f) }
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+    // Calibrated for Poco M7 Pro 5G (6.67" 1080x2400, ~392dp wide, 20:9, center punch-hole)
+    val compactWidth = if (mode == IslandMode.IDLE) 132.dp else 214.dp
+    val expandedWidth = (screenWidthDp - 24.dp).coerceIn(320.dp, 384.dp)
+    val animatedWidth by animateDpAsState(
+        targetValue = if (expanded) expandedWidth else compactWidth,
+        animationSpec = tween(durationMillis = 340, easing = islandMorphEasing),
+        label = "islandW"
+    )
+    val animatedCorner by animateDpAsState(
+        targetValue = if (expanded) 32.dp else 24.dp,
+        animationSpec = tween(durationMillis = 300, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        label = "islandCorner"
+    )
+    val shape = RoundedCornerShape(animatedCorner)
     val effectiveArt = activeMedia?.albumArt ?: notification?.icon
     val effectivePlaying = activeMedia?.isPlaying ?: isPlaying
     val effectiveTitle = activeMedia?.title ?: trackTitle
@@ -231,16 +250,9 @@ fun DynamicIsland(
     Box(
         modifier = modifier
             .offset { IntOffset(xPx, yPx) }
-            .animateContentSize(animationSpec = spring(dampingRatio = 0.74f, stiffness = 440f))
-            .then(
-                if (expanded) Modifier.widthIn(min = 320.dp, max = 368.dp)
-                else Modifier
-                    .then(
-                        if (mode == IslandMode.IDLE) Modifier.widthIn(min = 128.dp)
-                        else Modifier.width(214.dp)
-                    )
-                    .heightIn(min = 34.dp)
-            )
+            .width(animatedWidth)
+            .animateContentSize(animationSpec = tween(durationMillis = 340, easing = islandMorphEasing))
+            .heightIn(min = 36.dp)
             .shadow(
                 elevation = if (expanded) 18.dp else 6.dp,
                 shape = shape,
@@ -270,7 +282,7 @@ fun DynamicIsland(
         AnimatedContent(
             targetState = Pair(mode, expanded),
             transitionSpec = {
-                (fadeIn(tween(180)) + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = 0.70f))) togetherWith fadeOut(tween(120))
+                (fadeIn(tween(220, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + scaleIn(initialScale = 0.94f, animationSpec = tween(300, easing = islandMorphEasing))) togetherWith fadeOut(tween(110))
             },
             label = "islandMorph"
         ) { (activeMode, isExp) ->
@@ -575,10 +587,10 @@ private fun MiniWaveform(active: Boolean) {
         return
     }
     val transition = rememberInfiniteTransition(label = "wave")
-    val bar1 by transition.animateFloat(0.28f, 0.95f, infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse), label = "b1")
-    val bar2 by transition.animateFloat(0.95f, 0.30f, infiniteRepeatable(tween(310, easing = LinearEasing), RepeatMode.Reverse), label = "b2")
-    val bar3 by transition.animateFloat(0.35f, 1.00f, infiniteRepeatable(tween(480, easing = LinearEasing), RepeatMode.Reverse), label = "b3")
-    val bar4 by transition.animateFloat(0.80f, 0.25f, infiniteRepeatable(tween(370, easing = LinearEasing), RepeatMode.Reverse), label = "b4")
+    val bar1 by transition.animateFloat(0.28f, 0.95f, infiniteRepeatable(tween(360, easing = LinearEasing), RepeatMode.Reverse), label = "b1")
+    val bar2 by transition.animateFloat(0.95f, 0.30f, infiniteRepeatable(tween(270, easing = LinearEasing), RepeatMode.Reverse), label = "b2")
+    val bar3 by transition.animateFloat(0.35f, 1.00f, infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse), label = "b3")
+    val bar4 by transition.animateFloat(0.80f, 0.25f, infiniteRepeatable(tween(310, easing = LinearEasing), RepeatMode.Reverse), label = "b4")
 
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         listOf(bar1, bar2, bar3, bar4).forEach { fraction ->

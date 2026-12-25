@@ -20,6 +20,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -416,7 +417,7 @@ fun ControlCenterOverlay(
                             if (target != railActiveIdx) {
                                 railActiveIdx = target
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                scope.launch { pagerState.animateScrollToPage(target) }
+                                scope.launch { pagerState.animateScrollToPage(target, animationSpec = tween(durationMillis = 420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) }
                             }
                         },
                         onDragEnd = { railScrubbing = false },
@@ -428,7 +429,7 @@ fun ControlCenterOverlay(
                             if (target != railActiveIdx) {
                                 railActiveIdx = target
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                scope.launch { pagerState.animateScrollToPage(target) }
+                                scope.launch { pagerState.animateScrollToPage(target, animationSpec = tween(durationMillis = 420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) }
                             }
                         }
                     )
@@ -453,7 +454,7 @@ fun ControlCenterOverlay(
                         selected -> 1.20f
                         else -> 0.94f
                     },
-                    spring(dampingRatio = 0.56f, stiffness = 520f),
+                    tween(durationMillis = 280, easing = CubicBezierEasing(0.22f, 1.4f, 0.36f, 1f)),
                     label = "ccScale$idx"
                 )
                 val offsetX by animateDpAsState(
@@ -463,7 +464,7 @@ fun ControlCenterOverlay(
                         selected -> (-2).dp
                         else -> 0.dp
                     },
-                    spring(dampingRatio = 0.60f, stiffness = 520f),
+                    tween(durationMillis = 280, easing = CubicBezierEasing(0.22f, 1.4f, 0.36f, 1f)),
                     label = "ccOff$idx"
                 )
                 Box(
@@ -475,7 +476,7 @@ fun ControlCenterOverlay(
                         .clickable {
                             railActiveIdx = idx
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            scope.launch { pagerState.animateScrollToPage(idx) }
+                            scope.launch { pagerState.animateScrollToPage(idx, animationSpec = tween(durationMillis = 420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -489,21 +490,12 @@ fun ControlCenterOverlay(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 56.dp, bottom = 12.dp, start = 4.dp, end = 42.dp),
+                .padding(top = 60.dp, bottom = 14.dp, start = 2.dp, end = 42.dp),
             pageSpacing = 20.dp
         ) { page ->
-            val offset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-            val pageScale = 1f - (0.06f * offset)
-            val pageAlpha = 1f - (0.30f * offset)
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = pageScale
-                        scaleY = pageScale
-                        alpha = pageAlpha
-                    }
                     .clickable(enabled = false) {},
                 contentAlignment = Alignment.TopCenter
             ) {
@@ -605,7 +597,7 @@ fun ControlCenterOverlay(
                                         .size(116.dp)
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(Color(0xFF4F5054))
-                                        .clickable { scope.launch { pagerState.animateScrollToPage(1) } },
+                                        .clickable { scope.launch { pagerState.animateScrollToPage(1, animationSpec = tween(durationMillis = 420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) } },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (activeMedia?.albumArt != null) {
