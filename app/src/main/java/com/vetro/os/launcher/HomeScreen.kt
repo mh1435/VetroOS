@@ -190,6 +190,30 @@ fun HomeScreen(
     var showSpotlight by remember { mutableStateOf(false) }
     var spotlightQuery by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf(false) }
+    var customDockPkgs by remember { mutableStateOf(VetroPrefs.loadDockPackages(context)) }
+    var editingDockSlot by remember { mutableStateOf<Int?>(null) }
+    val dockApps = remember(deviceApps, customDockPkgs) {
+        val pinned = customDockPkgs.mapNotNull { pkg -> deviceApps.firstOrNull { it.packageName == pkg } }.toMutableList()
+        if (pinned.size < 4) {
+            val groups = listOf(
+                listOf("dialer", "phone", "telecom"),
+                listOf("messages", "messaging", "mms", "sms"),
+                listOf("chrome", "browser", "safari", "firefox"),
+                listOf("camera")
+            )
+            for (kws in groups) {
+                if (pinned.size >= 4) break
+                val match = deviceApps.firstOrNull { app ->
+                    val l = app.label.lowercase()
+                    val p = app.packageName.lowercase()
+                    app !in pinned && !l.contains("remote") && kws.any { kw -> l == kw || l.contains(kw) || p.contains(".$kw") }
+                }
+                if (match != null) pinned.add(match)
+            }
+            deviceApps.filter { it !in pinned && !it.label.lowercase().contains("remote") }.take(4 - pinned.size).forEach { pinned.add(it) }
+        }
+        pinned.take(4)
+    }
 
     LaunchedEffect(Unit) { entered = true }
     LaunchedEffect(sortMode) { VetroPrefs.saveSortMode(context, sortMode.name) }
@@ -341,30 +365,6 @@ fun HomeScreen(
             }
 
             // Sleek compact iOS 27 Liquid Glass App Dock (NO text labels, smart app matching)
-            var customDockPkgs by remember { mutableStateOf(VetroPrefs.loadDockPackages(context)) }
-            var editingDockSlot by remember { mutableStateOf<Int?>(null) }
-            val dockApps = remember(deviceApps, customDockPkgs) {
-                val pinned = customDockPkgs.mapNotNull { pkg -> deviceApps.firstOrNull { it.packageName == pkg } }.toMutableList()
-                if (pinned.size < 4) {
-                    val groups = listOf(
-                        listOf("dialer", "phone", "telecom"),
-                        listOf("messages", "messaging", "mms", "sms"),
-                        listOf("chrome", "browser", "safari", "firefox"),
-                        listOf("camera")
-                    )
-                    for (kws in groups) {
-                        if (pinned.size >= 4) break
-                        val match = deviceApps.firstOrNull { app ->
-                            val l = app.label.lowercase()
-                            val p = app.packageName.lowercase()
-                            app !in pinned && !l.contains("remote") && kws.any { kw -> l == kw || l.contains(kw) || p.contains(".$kw") }
-                        }
-                        if (match != null) pinned.add(match)
-                    }
-                    deviceApps.filter { it !in pinned && !it.label.lowercase().contains("remote") }.take(4 - pinned.size).forEach { pinned.add(it) }
-                }
-                pinned.take(4)
-            }
 
             GlassSurface(
                 shape = RoundedCornerShape(28.dp),

@@ -65,6 +65,7 @@ import com.vetro.os.apps.CalculatorApp
 import com.vetro.os.apps.NotesApp
 import com.vetro.os.apps.TimerApp
 import com.vetro.os.controlcenter.ControlCenterOverlay
+import com.vetro.os.drop.VetroDropOverlay
 import com.vetro.os.controlcenter.applyMediaVolume
 import com.vetro.os.controlcenter.applyWindowBrightness
 import com.vetro.os.design.LiquidGlassConfig
@@ -156,12 +157,6 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     val realPackPkg = selectedIconPackPkg?.takeIf { it != "__VETRO_FLAT__" }
     val useFlatBuiltIn = selectedIconPackPkg == "__VETRO_FLAT__"
     var deviceApps by remember { mutableStateOf<List<com.vetro.os.launcher.DeviceAppInfo>>(emptyList()) }
-    LaunchedEffect(homeResetSignal) {
-        if (homeResetSignal > 0) {
-            showControlCenter = false
-            currentRoute = VetroAppRoute.HOME
-        }
-    }
     LaunchedEffect(realPackPkg) {
         deviceApps = withContext(Dispatchers.IO) {
             loadDeviceApps(context, realPackPkg)
@@ -171,6 +166,14 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     var glassConfig by remember { mutableStateOf(VetroPrefs.loadGlassConfig(context)) }
     var currentRoute by remember { mutableStateOf(VetroAppRoute.HOME) }
     var showControlCenter by remember { mutableStateOf(false) }
+    var showVetroDrop by remember { mutableStateOf(false) }
+    LaunchedEffect(homeResetSignal) {
+        if (homeResetSignal > 0) {
+            showControlCenter = false
+            showVetroDrop = false
+            currentRoute = VetroAppRoute.HOME
+        }
+    }
     var spotlightOpen by remember { mutableStateOf(false) }
     var selectedWallpaperIndex by remember { mutableIntStateOf(VetroPrefs.loadWallpaperIndex(context)) }
 
@@ -304,8 +307,11 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     )
 
     BackHandler {
-        if (showControlCenter) showControlCenter = false
-        else currentRoute = VetroAppRoute.HOME
+        when {
+            showVetroDrop -> showVetroDrop = false
+            showControlCenter -> showControlCenter = false
+            else -> currentRoute = VetroAppRoute.HOME
+        }
     }
 
     ProvideLiquidGlass(glassConfig.copy(iconPackPackage = realPackPkg)) {
@@ -336,7 +342,8 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                             onSpotlightOpenChange = { spotlightOpen = it },
                             currentTime = currentTime,
                             currentDate = currentDate,
-                            batteryPercent = batteryPercent
+                            batteryPercent = batteryPercent,
+                            homeResetSignal = homeResetSignal
                         )
                         VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps, onBack = { currentRoute = VetroAppRoute.HOME })
                         VetroAppRoute.YUME -> YumeScreen(onBack = { currentRoute = VetroAppRoute.HOME })
@@ -382,7 +389,6 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                             currentTime = currentTime,
                             currentDate = currentDate,
                             batteryPercent = batteryPercent,
-                            homeResetSignal = homeResetSignal,
                             standByEnabled = standByEnabled,
                             latestNotificationTitle = notification?.title,
                             latestNotificationText = notification?.text,
@@ -477,11 +483,20 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                     onOpenTimer = { showControlCenter = false; currentRoute = VetroAppRoute.TIMER },
                     onOpenCalculator = { showControlCenter = false; currentRoute = VetroAppRoute.CALCULATOR },
                     onOpenSettings = { showControlCenter = false; currentRoute = VetroAppRoute.SETTINGS },
+                    onOpenVetroDrop = { showControlCenter = false; showVetroDrop = true },
                     onDismiss = { showControlCenter = false }
                 )
             }
 
-            if (islandExpanded && !showControlCenter) {
+            AnimatedVisibility(
+                visible = showVetroDrop,
+                enter = fadeIn(tween(220)) + scaleIn(initialScale = 1.03f, animationSpec = spring(dampingRatio = 0.78f)),
+                exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.98f)
+            ) {
+                VetroDropOverlay(onDismiss = { showVetroDrop = false })
+            }
+
+            if (islandExpanded && !showControlCenter && !showVetroDrop) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

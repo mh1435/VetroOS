@@ -324,6 +324,7 @@ fun ControlCenterOverlay(
     onOpenTimer: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenVetroDrop: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -943,7 +944,7 @@ fun ControlCenterOverlay(
                                 activeIconTint = Color.White,
                                 showChevrons = true,
                                 modifier = Modifier.weight(1f),
-                                onClick = { airdropLocal = !airdropLocal; runCatching { val s = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Shared from VetroOS"); context.startActivity(Intent.createChooser(s, "Quick Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                                onClick = { airdropLocal = true; onOpenVetroDrop() }
                             )
                         }
 

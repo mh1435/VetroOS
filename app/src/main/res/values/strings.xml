@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">VetroOS</string>
     <string name="island_service_label">VetroOS Dynamic Island</string>
+    <string name="vetrodrop_nfc_desc">VetroDrop Tap-to-Share NFC Tag</string>
 </resources>
