@@ -215,12 +215,12 @@ fun DynamicIsland(
     val expandedWidth = (screenWidthDp - 24.dp).coerceIn(320.dp, 384.dp)
     val animatedWidth by animateDpAsState(
         targetValue = if (expanded) expandedWidth else compactWidth,
-        animationSpec = tween(durationMillis = 340, easing = islandMorphEasing),
+        animationSpec = tween(durationMillis = 240, easing = islandMorphEasing),
         label = "islandW"
     )
     val animatedCorner by animateDpAsState(
         targetValue = if (expanded) 32.dp else 24.dp,
-        animationSpec = tween(durationMillis = 300, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        animationSpec = tween(durationMillis = 210, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "islandCorner"
     )
     val shape = RoundedCornerShape(animatedCorner)
@@ -251,7 +251,7 @@ fun DynamicIsland(
         modifier = modifier
             .offset { IntOffset(xPx, yPx) }
             .width(animatedWidth)
-            .animateContentSize(animationSpec = tween(durationMillis = 340, easing = islandMorphEasing))
+            .animateContentSize(animationSpec = tween(durationMillis = 240, easing = islandMorphEasing))
             .heightIn(min = 36.dp)
             .shadow(
                 elevation = if (expanded) 18.dp else 6.dp,
@@ -282,7 +282,7 @@ fun DynamicIsland(
         AnimatedContent(
             targetState = Pair(mode, expanded),
             transitionSpec = {
-                (fadeIn(tween(220, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + scaleIn(initialScale = 0.94f, animationSpec = tween(300, easing = islandMorphEasing))) togetherWith fadeOut(tween(110))
+                (fadeIn(tween(150, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + scaleIn(initialScale = 0.94f, animationSpec = tween(220, easing = islandMorphEasing))) togetherWith fadeOut(tween(80))
             },
             label = "islandMorph"
         ) { (activeMode, isExp) ->

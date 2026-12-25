@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("vetroVersionCode") as String?)?.toIntOrNull() ?: 9
-        versionName = "30.0.0-PocoM7Pro"
+        versionName = "31.0.0-HyperFast"
 
         vectorDrawables {
             useSupportLibrary = true

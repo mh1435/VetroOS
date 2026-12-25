@@ -199,7 +199,7 @@ fun HomeScreen(
     )
     val entranceAlpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
-        animationSpec = tween(140),
+        animationSpec = tween(80),
         label = "homeEntranceAlpha"
     )
 
@@ -230,6 +230,7 @@ fun HomeScreen(
         ) {
             HorizontalPager(
                 state = pagerState,
+                beyondViewportPageCount = 1,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) { page ->
                 Box(
@@ -438,7 +439,7 @@ private fun HomePrimaryPage(
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(currentDate.uppercase(), color = VetroPalette.IosRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(currentTime, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.5).sp)
-                    Text("VetroOS 30.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
+                    Text("VetroOS 31.0 • Glisse Liquid Glass", color = VetroPalette.LabelSecondary, fontSize = 11.sp)
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
