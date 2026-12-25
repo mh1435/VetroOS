@@ -309,6 +309,7 @@ fun HomeScreen(
                     ClassicHomeAppsPage(
                         deviceApps = pageApps,
                         useCustomIconPack = useCustomIconPack,
+                        unreadCounts = unreadCounts,
                         jiggleMode = jiggleMode,
                         onDeviceAppClick = { app -> if (!jiggleMode) launchDeviceApp(context, app.packageName, hostView) },
                         onHideApp = { pkg -> hiddenPackages = hiddenPackages + pkg },
@@ -553,7 +554,8 @@ private fun HomePrimaryPage(
                     jiggle = jiggleMode,
                     onClick = { onDeviceAppClick(app) },
                     onLongClick = onToggleJiggle,
-                    onHide = { onHideApp(app.packageName) }
+                    onHide = { onHideApp(app.packageName) },
+                    badgeCount = unreadCounts[app.packageName] ?: 0
                 )
             }
         }
@@ -564,6 +566,7 @@ private fun HomePrimaryPage(
 private fun ClassicHomeAppsPage(
     deviceApps: List<DeviceAppInfo>,
     useCustomIconPack: Boolean,
+    unreadCounts: Map<String, Int> = emptyMap(),
     jiggleMode: Boolean,
     onDeviceAppClick: (DeviceAppInfo) -> Unit,
     onHideApp: (String) -> Unit,
@@ -586,7 +589,8 @@ private fun ClassicHomeAppsPage(
                             jiggle = jiggleMode,
                             onClick = { onDeviceAppClick(app) },
                             onLongClick = onToggleJiggle,
-                            onHide = { onHideApp(app.packageName) }
+                            onHide = { onHideApp(app.packageName) },
+                            badgeCount = unreadCounts[app.packageName] ?: 0
                         )
                     }
                 }
@@ -609,8 +613,7 @@ private fun AppSquircle(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     showLabel: Boolean = true,
-    iconSizeDp: Int = 58,
-    badgeCount: Int = 0
+    iconSizeDp: Int = 58
 ) {
     val cfg = LocalLiquidGlass.current
     // PERF FIX: Only run jiggle animation when jiggle mode is actually active!
@@ -664,7 +667,8 @@ private fun RealAppSquircle(
     onLongClick: () -> Unit,
     onHide: (() -> Unit)? = null,
     showLabel: Boolean = true,
-    iconSizeDp: Int = 58
+    iconSizeDp: Int = 58,
+    badgeCount: Int = 0
 ) {
     val context = LocalContext.current
     val cfg = LocalLiquidGlass.current
