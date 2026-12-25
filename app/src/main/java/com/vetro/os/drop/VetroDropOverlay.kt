@@ -87,6 +87,7 @@ import kotlin.math.sin
 @Composable
 fun VetroDropOverlay(
     onDismiss: () -> Unit,
+    initialUri: android.net.Uri? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -97,6 +98,7 @@ fun VetroDropOverlay(
     val statusText by VetroDropState.statusText.collectAsState()
     val sharedFile by VetroDropState.sharedFile.collectAsState()
     val pulseTrigger by VetroDropState.pulseTrigger.collectAsState()
+    val receivedCount by VetroDropState.receivedCount.collectAsState()
 
     val nfcAdapter = remember { runCatching { NfcAdapter.getDefaultAdapter(context) }.getOrNull() }
     val hasNfc = nfcAdapter != null
@@ -119,8 +121,9 @@ fun VetroDropOverlay(
         }
     }
 
-    LaunchedEffect(Unit) {
-        server.start(null)
+    LaunchedEffect(initialUri) {
+        val initFile = initialUri?.let { querySharedFileInfo(context, it) }
+        server.start(initFile)
     }
 
     LaunchedEffect(activeUrl) {
@@ -330,7 +333,25 @@ fun VetroDropOverlay(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(24.dp))
+            if (receivedCount > 0) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x5534D399))
+                        .border(0.8.dp, Color(0x9934D399), RoundedCornerShape(999.dp))
+                        .clickable {
+                            runCatching {
+                                context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("$receivedCount file(s) saved · Open Downloads", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
 
             // Frosted Liquid Glass drop card
             Column(

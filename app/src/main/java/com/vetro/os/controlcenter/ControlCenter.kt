@@ -127,17 +127,40 @@ fun applyWindowBrightness(activity: Activity?, level: Float) {
     val win = activity?.window ?: return
     val clamped = level.coerceIn(0.05f, 1f)
     val lp = win.attributes
-    lp.screenBrightness = clamped
-    win.attributes = lp
-    runCatching {
-        if (Settings.System.canWrite(activity)) {
+    if (Settings.System.canWrite(activity)) {
+        runCatching {
+            Settings.System.putInt(
+                activity.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            )
             Settings.System.putInt(
                 activity.contentResolver,
                 Settings.System.SCREEN_BRIGHTNESS,
                 (clamped * 255f).toInt().coerceIn(5, 255)
             )
         }
+        // Clear per-window override so real phone brightness persists after leaving VetroOS
+        lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    } else {
+        lp.screenBrightness = clamped
     }
+    win.attributes = lp
+}
+
+fun readSystemBrightness(context: Context): Float {
+    return runCatching {
+        val raw = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 180)
+        (raw / 255f).coerceIn(0.05f, 1f)
+    }.getOrDefault(0.7f)
+}
+
+fun readSystemMediaVolume(context: Context): Float {
+    return runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        (am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max).coerceIn(0f, 1f)
+    }.getOrDefault(0.5f)
 }
 
 fun applyMediaVolume(context: Context, level: Float) {
@@ -726,7 +749,7 @@ fun ControlCenterOverlay(
                                     activeBg = Color.White,
                                     activeTint = VetroPalette.IosBlue,
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = { localWifi = !localWifi; onToggleWifi() },
+                                    onClick = { localWifi = !localWifi },
                                     onLongClick = { openConnectivityPanel(context) }
                                 )
                                 CcCircleButton(
@@ -735,7 +758,7 @@ fun ControlCenterOverlay(
                                     activeBg = Color.White,
                                     activeTint = VetroPalette.IosGreen,
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = { localCell = !localCell; onToggleCellular() },
+                                    onClick = { localCell = !localCell },
                                     onLongClick = { openConnectivityPanel(context) }
                                 )
                             }
@@ -775,7 +798,7 @@ fun ControlCenterOverlay(
                                     activeBg = Color.White,
                                     activeTint = VetroPalette.IosBlue,
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = { localBt = !localBt; onToggleBluetooth() },
+                                    onClick = { localBt = !localBt },
                                     onLongClick = {
                                         runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                     }
@@ -918,7 +941,7 @@ fun ControlCenterOverlay(
                             subtitle = if (localAirplane) "On" else "Off",
                             active = localAirplane,
                             activeColor = VetroPalette.IosOrange,
-                            onClick = { localAirplane = !localAirplane; onToggleAirplane() },
+                            onClick = { localAirplane = !localAirplane },
                             onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                         )
 
@@ -932,7 +955,7 @@ fun ControlCenterOverlay(
                                 activeIconTint = Color.White,
                                 showChevrons = true,
                                 modifier = Modifier.weight(1f),
-                                onClick = { localWifi = !localWifi; onToggleWifi() },
+                                onClick = { localWifi = !localWifi },
                                 onLongClick = { openConnectivityPanel(context) }
                             )
                             CcConnectivitySquare(
@@ -958,7 +981,7 @@ fun ControlCenterOverlay(
                                 activeIconTint = Color.White,
                                 showChevrons = false,
                                 modifier = Modifier.weight(1f),
-                                onClick = { localCell = !localCell; onToggleCellular() },
+                                onClick = { localCell = !localCell },
                                 onLongClick = { openConnectivityPanel(context) }
                             )
                             CcConnectivitySquare(
@@ -970,7 +993,7 @@ fun ControlCenterOverlay(
                                 activeIconTint = Color(0xFF1C1C1E),
                                 showChevrons = true,
                                 modifier = Modifier.weight(1f),
-                                onClick = { localBt = !localBt; onToggleBluetooth() },
+                                onClick = { localBt = !localBt },
                                 onLongClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                             )
                         }

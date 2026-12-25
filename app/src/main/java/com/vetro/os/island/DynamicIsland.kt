@@ -131,6 +131,13 @@ object IslandBridge {
     private val _inbox = MutableStateFlow<List<IslandNotification>>(emptyList())
     val inbox: StateFlow<List<IslandNotification>> = _inbox
 
+    private val _unreadCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val unreadCounts: StateFlow<Map<String, Int>> = _unreadCounts
+
+    fun setUnreadCounts(counts: Map<String, Int>) {
+        _unreadCounts.value = counts
+    }
+
     fun setMedia(media: IslandMedia?) {
         _activeMedia.value = media
     }
@@ -215,7 +222,7 @@ fun DynamicIsland(
     val expandedWidth = (screenWidthDp - 24.dp).coerceIn(320.dp, 384.dp)
     val animatedWidth by animateDpAsState(
         targetValue = if (expanded) expandedWidth else compactWidth,
-        animationSpec = tween(durationMillis = 240, easing = islandMorphEasing),
+        animationSpec = tween(durationMillis = 190, easing = islandMorphEasing),
         label = "islandW"
     )
     val animatedCorner by animateDpAsState(
@@ -251,7 +258,7 @@ fun DynamicIsland(
         modifier = modifier
             .offset { IntOffset(xPx, yPx) }
             .width(animatedWidth)
-            .animateContentSize(animationSpec = tween(durationMillis = 240, easing = islandMorphEasing))
+            .animateContentSize(animationSpec = tween(durationMillis = 190, easing = islandMorphEasing))
             .heightIn(min = 36.dp)
             .shadow(
                 elevation = if (expanded) 18.dp else 6.dp,

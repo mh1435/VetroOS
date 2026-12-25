@@ -62,4 +62,10 @@ object VetroPrefs {
     fun saveDockPackages(ctx: Context, pkgs: List<String>) {
         sp(ctx).edit().putString("dock_packages", pkgs.take(4).joinToString(",")).apply()
     }
+
+    fun loadWidgetMode(ctx: Context): Int = sp(ctx).getInt("widget_mode", 0)
+    fun saveWidgetMode(ctx: Context, mode: Int) = sp(ctx).edit().putInt("widget_mode", mode).apply()
+
+    fun loadFoldersJson(ctx: Context): String = sp(ctx).getString("app_folders_json", "[]") ?: "[]"
+    fun saveFoldersJson(ctx: Context, json: String) = sp(ctx).edit().putString("app_folders_json", json).apply()
 }

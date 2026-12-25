@@ -56,6 +56,21 @@ class VetroNotificationService : NotificationListenerService() {
         }
     }
 
+
+    private fun refreshUnreadCounts() {
+        runCatching {
+            val map = mutableMapOf<String, Int>()
+            activeNotifications?.forEach { sbn ->
+                if (sbn == null || sbn.packageName == packageName || sbn.packageName in ignoredPackages) return@forEach
+                val n = sbn.notification ?: return@forEach
+                if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return@forEach
+                if ((n.flags and Notification.FLAG_ONGOING_EVENT) != 0) return@forEach
+                map[sbn.packageName] = (map[sbn.packageName] ?: 0) + 1
+            }
+            IslandBridge.setUnreadCounts(map)
+        }
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         runCatching {
@@ -70,6 +85,7 @@ class VetroNotificationService : NotificationListenerService() {
             activeNotifications?.forEach { sbn ->
                 if (sbn != null) handleMediaFromNotification(sbn)
             }
+            refreshUnreadCounts()
         }
     }
 
@@ -102,6 +118,7 @@ class VetroNotificationService : NotificationListenerService() {
         val appName = getAppLabel(this, sbn.packageName)
         val actions = extractActions(n)
 
+        refreshUnreadCounts()
         IslandBridge.postNotification(
             title = title.ifEmpty { appName },
             text = text,
@@ -118,6 +135,7 @@ class VetroNotificationService : NotificationListenerService() {
         if (sbn == null) return
         val removedTitle = sbn.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         IslandBridge.removeNotification(sbn.packageName, removedTitle)
+        refreshUnreadCounts()
         if (sbn.key == activeMediaKey || sbn.packageName == activePackage) {
             queryActiveSessions()
         }

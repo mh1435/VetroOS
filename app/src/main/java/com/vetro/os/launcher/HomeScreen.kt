@@ -120,6 +120,10 @@ import com.vetro.os.design.iosBounceClick
 import com.vetro.os.design.iosScrollEdgeEffect
 import com.vetro.os.design.liquidGlass
 import com.vetro.os.settings.VetroPrefs
+import com.vetro.os.yume.YumeClient
+import com.vetro.os.yume.YumeMsg
+import com.vetro.os.yume.YumePrefs
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -163,6 +167,7 @@ fun HomeScreen(
     currentDate: String,
     batteryPercent: Int = 100,
     homeResetSignal: Int = 0,
+    unreadCounts: Map<String, Int> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -276,6 +281,7 @@ fun HomeScreen(
                         coreApps = coreVetroApps,
                         deviceApps = visibleSortedApps.take(page0Capacity),
                         useCustomIconPack = useCustomIconPack,
+                        unreadCounts = unreadCounts,
                         jiggleMode = jiggleMode,
                         sortMode = sortMode,
                         onCycleSort = {
@@ -386,6 +392,7 @@ fun HomeScreen(
                             useCustomIconPack = useCustomIconPack,
                             jiggle = jiggleMode,
                             showLabel = false,
+                            badgeCount = unreadCounts[app.packageName] ?: 0,
                             iconSizeDp = 50,
                             onClick = { launchDeviceApp(context, app.packageName, hostView) },
                             onLongClick = { editingDockSlot = slotIdx }
@@ -473,6 +480,7 @@ private fun HomePrimaryPage(
     coreApps: List<VetroAppItem>,
     deviceApps: List<DeviceAppInfo>,
     useCustomIconPack: Boolean,
+    unreadCounts: Map<String, Int> = emptyMap(),
     jiggleMode: Boolean,
     sortMode: AppSortMode,
     onCycleSort: () -> Unit,
@@ -601,7 +609,8 @@ private fun AppSquircle(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     showLabel: Boolean = true,
-    iconSizeDp: Int = 58
+    iconSizeDp: Int = 58,
+    badgeCount: Int = 0
 ) {
     val cfg = LocalLiquidGlass.current
     // PERF FIX: Only run jiggle animation when jiggle mode is actually active!
@@ -710,6 +719,27 @@ private fun RealAppSquircle(
             }
         }
 
+        // Red iOS notification badge when unread notifications exist
+        if (badgeCount > 0 && !(jiggle && onHide != null)) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = if (showLabel) 4.dp else 0.dp)
+                    .size(if (badgeCount > 9) 22.dp else 19.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFF3B30))
+                    .border(1.2.dp, Color(0x88000000), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (badgeCount > 99) "99" else badgeCount.toString(),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         // Jiggle mode minus badge to hide/remove app from Home in 1 tap
         if (jiggle && onHide != null) {
             Box(
@@ -812,6 +842,59 @@ private fun SpotlightOverlay(
                                 ) {
                                     Icon(app.icon, null, tint = app.bgColor, modifier = Modifier.size(14.dp))
                                     Text(app.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                    if (query.isNotBlank()) {
+                        val spotCtx = LocalContext.current
+                        val spotScope = rememberCoroutineScope()
+                        var yumeReply by remember(query) { mutableStateOf<String?>(null) }
+                        var yumeBusy by remember(query) { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xCC14161E))
+                                .border(0.8.dp, Color(0x38FFFFFF), RoundedCornerShape(18.dp))
+                                .clickable(enabled = !yumeBusy) {
+                                    yumeBusy = true
+                                    spotScope.launch {
+                                        yumeReply = runCatching {
+                                            YumeClient.chat(
+                                                serverUrl = YumePrefs.serverUrl(spotCtx),
+                                                apiKey = YumePrefs.apiKey(spotCtx),
+                                                history = listOf(YumeMsg("user", query)),
+                                                provider = YumePrefs.provider(spotCtx)
+                                            )
+                                        }.getOrElse { "Yume server is waking up — tap Yume app to retry." }
+                                        yumeBusy = false
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFBF5AF2), modifier = Modifier.size(18.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (yumeBusy) "Yume AI is thinking…" else "Ask Yume AI: "$query"",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (yumeReply != null) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = yumeReply!!,
+                                        color = Color(0xDDFFFFFF),
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

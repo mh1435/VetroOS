@@ -100,6 +100,8 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val homeResetCounter = androidx.compose.runtime.mutableIntStateOf(0)
+    private val sysSyncTick = androidx.compose.runtime.mutableIntStateOf(0)
+    private val pendingShareUri = androidx.compose.runtime.mutableStateOf<android.net.Uri?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
@@ -118,38 +120,60 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 701)
         }
-        applyImmersiveFullScreen()
+        applyTransparentSystemBars()
+        handleShareIntent(intent)
         setContent {
-            VetroOSRoot(this, homeResetCounter.intValue)
+            VetroOSRoot(this, homeResetCounter.intValue, sysSyncTick.intValue, pendingShareUri.value) { pendingShareUri.value = null }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        homeResetCounter.intValue += 1
+        if (intent.action == Intent.ACTION_SEND) {
+            handleShareIntent(intent)
+        } else {
+            homeResetCounter.intValue += 1
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        applyImmersiveFullScreen()
+        applyTransparentSystemBars()
+        sysSyncTick.intValue += 1
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) applyImmersiveFullScreen()
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            val uri = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (uri != null) pendingShareUri.value = uri
+        }
     }
 
-    private fun applyImmersiveFullScreen() {
+    private fun applyTransparentSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+            show(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
         }
     }
 }
 
 @Composable
-fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
+fun VetroOSRoot(
+    activity: Activity,
+    homeResetSignal: Int = 0,
+    sysSyncTick: Int = 0,
+    incomingShareUri: android.net.Uri? = null,
+    onShareConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val installedIconPacks = remember { discoverIconPacks(context) }
     var selectedIconPackPkg by remember { mutableStateOf<String?>(null) }
@@ -167,6 +191,15 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     var currentRoute by remember { mutableStateOf(VetroAppRoute.HOME) }
     var showControlCenter by remember { mutableStateOf(false) }
     var showVetroDrop by remember { mutableStateOf(false) }
+    var dropInitialUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    LaunchedEffect(incomingShareUri) {
+        if (incomingShareUri != null) {
+            dropInitialUri = incomingShareUri
+            showControlCenter = false
+            showVetroDrop = true
+            onShareConsumed()
+        }
+    }
     LaunchedEffect(homeResetSignal) {
         if (homeResetSignal > 0) {
             showControlCenter = false
@@ -185,12 +218,14 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     var torchEnabled by remember { mutableStateOf(false) }
     var rotationLocked by remember { mutableStateOf(false) }
     var brightness by remember {
-        mutableFloatStateOf(activity.window.attributes.screenBrightness.takeIf { it in 0.05f..1f } ?: 0.8f)
+        mutableFloatStateOf(com.vetro.os.controlcenter.readSystemBrightness(context))
     }
     var volume by remember {
-        val audio = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
-        val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        mutableFloatStateOf(audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max)
+        mutableFloatStateOf(com.vetro.os.controlcenter.readSystemMediaVolume(context))
+    }
+    LaunchedEffect(sysSyncTick, showControlCenter) {
+        brightness = com.vetro.os.controlcenter.readSystemBrightness(context)
+        volume = com.vetro.os.controlcenter.readSystemMediaVolume(context)
     }
     var standByEnabled by remember { mutableStateOf(VetroPrefs.loadStandBy(context)) }
     var islandAlwaysOn by remember { mutableStateOf(VetroPrefs.loadIslandAlwaysOn(context)) }
@@ -205,6 +240,7 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
     val notification by IslandBridge.latestNotification.collectAsState()
     val activeMedia by IslandBridge.activeMedia.collectAsState()
     val inbox by IslandBridge.inbox.collectAsState()
+    val unreadCounts by IslandBridge.unreadCounts.collectAsState()
 
     var currentTime by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) }
     var currentDate by remember { mutableStateOf(SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())) }
@@ -277,32 +313,17 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
         else -> IslandMode.IDLE
     }
 
-    val navTabs = remember {
-        listOf(
-            LiquidTabItem("Home", Icons.Rounded.Home),
-            LiquidTabItem("Multitask", Icons.Rounded.GridView),
-            LiquidTabItem("Alerts", Icons.Rounded.Notifications),
-            LiquidTabItem("Settings", Icons.Rounded.Settings)
-        )
-    }
 
-    val navIndex = when (currentRoute) {
-        VetroAppRoute.HOME -> 0
-        VetroAppRoute.MULTITASK -> 1
-        VetroAppRoute.NOTIFICATIONS -> 2
-        VetroAppRoute.SETTINGS -> 3
-        else -> -1
-    }
 
     val bgColor = VetroWallpapers.presets.getOrElse(selectedWallpaperIndex) { VetroWallpapers.presets[0] }.second
     val backdropBlur by animateDpAsState(
         targetValue = if (showControlCenter || spotlightOpen) 12.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 520f),
         label = "realOpticalBlur"
     )
     val homeScale by animateFloatAsState(
-        targetValue = if (showControlCenter) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (showControlCenter) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.825f, stiffness = 480f),
         label = "ccScaleBehind"
     )
 
@@ -329,7 +350,7 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                 AnimatedContent(
                     targetState = currentRoute,
                     transitionSpec = {
-                        (fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f)) togetherWith fadeOut(tween(120))
+                        (fadeIn(tween(110)) + scaleIn(tween(150), initialScale = 0.97f)) togetherWith fadeOut(tween(75))
                     },
                     label = "routeTransition"
                 ) { route ->
@@ -343,7 +364,8 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                             currentTime = currentTime,
                             currentDate = currentDate,
                             batteryPercent = batteryPercent,
-                            homeResetSignal = homeResetSignal
+                            homeResetSignal = homeResetSignal,
+                            unreadCounts = unreadCounts
                         )
                         VetroAppRoute.MULTITASK -> MultitaskWorkspace(deviceApps = deviceApps, onBack = { currentRoute = VetroAppRoute.HOME })
                         VetroAppRoute.YUME -> YumeScreen(onBack = { currentRoute = VetroAppRoute.HOME })
@@ -402,30 +424,12 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                 }
             }
 
-            // Bottom tab bar removed on Home — real iOS App Dock lives in HomeScreen.kt!
-            if (false && navIndex >= 0 && !showControlCenter && !spotlightOpen) {
-                LiquidGlassTabBar(
-                    tabs = navTabs,
-                    selectedIndex = navIndex,
-                    onSelect = { idx ->
-                        currentRoute = when (idx) {
-                            0 -> VetroAppRoute.HOME
-                            1 -> VetroAppRoute.MULTITASK
-                            2 -> VetroAppRoute.NOTIFICATIONS
-                            else -> VetroAppRoute.SETTINGS
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 10.dp)
-                )
-            }
+
 
             AnimatedVisibility(
                 visible = showControlCenter,
-                enter = fadeIn(tween(200)) + slideInVertically { -it / 5 } + scaleIn(initialScale = 1.04f, animationSpec = spring(dampingRatio = 0.72f)),
-                exit = fadeOut(tween(150)) + slideOutVertically { -it / 5 } + scaleOut(targetScale = 1.03f)
+                enter = fadeIn(tween(150)) + slideInVertically(animationSpec = tween(190)) { -it / 7 } + scaleIn(initialScale = 1.03f, animationSpec = spring(dampingRatio = 0.825f, stiffness = 460f)),
+                exit = fadeOut(tween(110)) + slideOutVertically(animationSpec = tween(130)) { -it / 7 } + scaleOut(targetScale = 1.02f)
             ) {
                 ControlCenterOverlay(
                     wifiEnabled = wifiEnabled,
@@ -490,10 +494,10 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
 
             AnimatedVisibility(
                 visible = showVetroDrop,
-                enter = fadeIn(tween(220)) + scaleIn(initialScale = 1.03f, animationSpec = spring(dampingRatio = 0.78f)),
-                exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.98f)
+                enter = fadeIn(tween(160)) + scaleIn(initialScale = 1.03f, animationSpec = spring(dampingRatio = 0.825f, stiffness = 440f)),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.98f)
             ) {
-                VetroDropOverlay(onDismiss = { showVetroDrop = false })
+                VetroDropOverlay(initialUri = dropInitialUri, onDismiss = { showVetroDrop = false; dropInitialUri = null })
             }
 
             if (islandExpanded && !showControlCenter && !showVetroDrop) {
@@ -541,7 +545,7 @@ fun VetroOSRoot(activity: Activity, homeResetSignal: Int = 0) {
                     },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 6.dp)
+                        .padding(top = 4.dp)
                 )
             }
         }

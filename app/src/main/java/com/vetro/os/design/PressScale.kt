@@ -29,9 +29,9 @@ object PressScale : IndicationNodeFactory {
                     if (down || event is PressInteraction.Release || event is PressInteraction.Cancel) {
                         launch {
                             amount.animateTo(
-                                if (down) 0.92f else 1f,
-                                if (down) spring(stiffness = Spring.StiffnessMedium)
-                                else spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)
+                                if (down) 0.94f else 1f,
+                                if (down) spring(dampingRatio = 0.86f, stiffness = 680f)
+                                else spring(dampingRatio = 0.825f, stiffness = 440f)
                             )
                         }
                     }

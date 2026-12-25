@@ -96,7 +96,8 @@ class ContinuousSquircleShape(private val exponent: Double = 4.4) : Shape {
     }
 }
 
-val IosIconSquircle: Shape = ContinuousSquircleShape(4.4)
+// iPhone 13 Pro / 13 Pro Max continuous squircle (n = 5.0 superellipse, ~22.37% corner feel)
+val IosIconSquircle: Shape = ContinuousSquircleShape(5.0)
 
 enum class IconGlassStyle(val label: String) {
     DARK("Dark"),
